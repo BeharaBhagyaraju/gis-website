@@ -1,7 +1,5 @@
-import User from "../models/userModel.js";
-import crypto from "crypto";
+import User from "../models/user.model.js";
 import jwt from "jsonwebtoken";
-import bcrypt from "bcryptjs";
 
 // Helper: generate JWT
 const generateToken = (user) => {

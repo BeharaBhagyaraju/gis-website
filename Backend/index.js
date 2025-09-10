@@ -3,6 +3,7 @@ import cors from "cors";
 import cookieParser from "cookie-parser";
 import dotenv from "dotenv";
 import connectDB from "./utils/db.js";
+import userRoutes from "./routes/user.routes.js";
 
 dotenv.config();
 
@@ -20,6 +21,12 @@ const corsOptions = {
   credentials: true,               // Allow cookies and credentials
 };
 app.use(cors(corsOptions));
+
+
+
+
+// Routes
+app.use("/api/v1/users", userRoutes);
 
 // Start Server
 const PORT = process.env.PORT || 3000;

@@ -2,3 +2,9 @@
 .log
 node_modules
 .DS_Store
+seedSuperAdmin.js
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnp.*
+.pnp.js
