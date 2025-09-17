@@ -1,5 +1,6 @@
 import User from "../models/user.model.js";
 import jwt from "jsonwebtoken";
+import Invite from "../models/invite.model.js";
 
 // Helper: generate JWT
 const generateToken = (user) => {
@@ -15,27 +16,44 @@ const generateToken = (user) => {
  */
 export const inviteUser = async (req, res) => {
   try {
-    const { name, email, role } = req.body;
+    const { email, role } = req.body;
 
     // Only Super Admin can invite
     if (req.user.role !== "superadmin") {
       return res.status(403).json({ message: "Access denied" });
     }
 
-    const existing = await User.findOne({ email });
-    if (existing) {
+    // Check if user already exists
+    const existingUser = await User.findOne({ email });
+    if (existingUser) {
       return res.status(400).json({ message: "User already exists" });
     }
 
-    const user = new User({ name, email, role });
-    const token = user.generateInviteToken();
-    await user.save();
+    // Check if an invite already exists
+    const existingInvite = await Invite.findOne({ email, status: "pending" });
+    if (existingInvite) {
+      return res.status(400).json({ message: "Invite already sent" });
+    }
 
-    // 👉 Here you would send email with the token link
-    // Example link: http://yourapp.com/accept-invite/${token}
+    // Generate token
+    const { token, expires } = Invite.generateToken();
+
+    // Create new invite
+    const invite = new Invite({
+      email,
+      role,
+      token,
+      expires,
+      invitedBy: req.user._id,
+    });
+
+    await invite.save();
+
+    // 👉 Send email with invite link
+  
 
     res.status(201).json({
-      message: "User invited successfully",
+      message: "Invite sent successfully",
       inviteLink: `http://localhost:8000/api/users/accept-invite/${token}`,
     });
   } catch (error) {
@@ -43,31 +61,47 @@ export const inviteUser = async (req, res) => {
   }
 };
 
+
 /**
  * Accept Invite & set password
  */
 export const acceptInvite = async (req, res) => {
   try {
     const { token } = req.params;
-    const { username, password } = req.body;
+    const { username, name, password } = req.body;
 
-    const user = await User.findByValidInviteToken(token);
-    if (!user) {
+    // Find valid invite
+    const invite = await Invite.findOne({
+      token,
+      expires: { $gt: Date.now() },
+      status: "pending",
+    });
+    if (!invite) {
       return res.status(400).json({ message: "Invalid or expired invite token" });
     }
 
-    user.username = username;
-    user.password = password; // will hash via pre-save hook
-    user.status = "active";
-    user.inviteToken = null;
-    user.inviteExpires = null;
+    // Create user from invite
+    const user = new User({
+      username,
+      name,
+      email: invite.email,
+      password,
+      role: invite.role,
+      status: "active",
+    });
+
     await user.save();
 
-    res.json({ message: "Invite accepted successfully. You can now login." });
+    // Mark invite as accepted
+    invite.status = "accepted";
+    await invite.save();
+
+    res.json({ message: "Account created successfully. You can now login." });
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
 };
+
 
 /**
  * Login
@@ -75,8 +109,10 @@ export const acceptInvite = async (req, res) => {
 export const loginUser = async (req, res) => {
   try {
     const { email, password } = req.body;
+   
 
-    const user = await User.findOne({ email });
+    const user = await User.findOne({email});
+    console.log(user);
     if (!user) return res.status(404).json({ message: "User not found" });
 
     const isMatch = await user.comparePassword(password);
@@ -126,6 +162,7 @@ export const resetPassword = async (req, res) => {
     if (!user) {
       return res.status(400).json({ message: "Invalid or expired token" });
     }
+    console.log(user);
 
     user.password = password;
     user.resetPasswordToken = null;
@@ -135,5 +172,16 @@ export const resetPassword = async (req, res) => {
     res.json({ message: "Password reset successful" });
   } catch (error) {
     res.status(500).json({ message: error.message });
+  }
+};
+
+export const logout = async (req, res) => {
+  try {
+    return res.status(200).cookie("token", "", { maxAge: 0 }).json({
+      message: "Logged out successfully.",
+      success: true,
+    });
+  } catch (error) {
+    console.log(error);
   }
 };

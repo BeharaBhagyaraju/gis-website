@@ -5,6 +5,7 @@ import {
   loginUser,
   requestPasswordReset,
   resetPassword,
+  logout
 } from "../controllers/user.controller.js";
 import { protect, isSuperAdmin } from "../middleware/auth.js";
 
@@ -12,11 +13,13 @@ const router = express.Router();
 
 /**
  * Super Admin invites a user (manager or client)
+ * Creates an Invite document and sends invite token
  */
 router.post("/invite", protect, isSuperAdmin, inviteUser);
 
 /**
  * Accept invite using token
+ * Creates a new User using Invite info
  */
 router.post("/accept-invite/:token", acceptInvite);
 
@@ -34,5 +37,8 @@ router.post("/forgot-password", requestPasswordReset);
  * Reset password using token
  */
 router.post("/reset-password/:token", resetPassword);
+
+
+router.get("/logout", protect, logout);
 
 export default router;

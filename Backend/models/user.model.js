@@ -34,17 +34,19 @@ const userSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ["active", "inactive", "invited"],
-      default: "inactive",
+      enum: ["active", "inactive"],
+      default: "active",
     },
-    inviteToken: {
-      type: String,
-      default: null,
-    },
-    inviteExpires: {
-      type: Date,
-      default: null,
-    },
+
+    // inviteToken: {
+    //   type: String,
+    //   default: null,
+    // },
+    // inviteExpires: {
+    //   type: Date,
+    //   default: null,
+    // },
+
     resetPasswordToken: {
       type: String,
       default: null,
@@ -92,24 +94,24 @@ userSchema.methods.generateResetPasswordToken = function (expiresMs = 3600 * 100
 /**
  * Generate invite token
  */
-userSchema.methods.generateInviteToken = function (expiresMs = 48 * 3600 * 1000) {
-  const token = crypto.randomBytes(32).toString("hex");
-  this.inviteToken = token;
-  this.inviteExpires = Date.now() + expiresMs;
-  this.status = "invited";
-  return token;
-};
+// userSchema.methods.generateInviteToken = function (expiresMs = 48 * 3600 * 1000) {
+//   const token = crypto.randomBytes(32).toString("hex");
+//   this.inviteToken = token;
+//   this.inviteExpires = Date.now() + expiresMs;
+//   this.status = "invited";
+//   return token;
+// };
 
 /**
  * Static: Find invited user by valid token
  */
-userSchema.statics.findByValidInviteToken = function (token) {
-  return this.findOne({
-    inviteToken: token,
-    inviteExpires: { $gt: Date.now() },
-    status: "invited",
-  });
-};
+// userSchema.statics.findByValidInviteToken = function (token) {
+//   return this.findOne({
+//     inviteToken: token,
+//     inviteExpires: { $gt: Date.now() },
+//     status: "invited",
+//   });
+// };
 
 /**
  * Static: Find user by valid reset token
