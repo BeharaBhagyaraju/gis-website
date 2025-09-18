@@ -38,14 +38,6 @@ const userSchema = new mongoose.Schema(
       default: "active",
     },
 
-    // inviteToken: {
-    //   type: String,
-    //   default: null,
-    // },
-    // inviteExpires: {
-    //   type: Date,
-    //   default: null,
-    // },
 
     resetPasswordToken: {
       type: String,
@@ -90,28 +82,6 @@ userSchema.methods.generateResetPasswordToken = function (expiresMs = 3600 * 100
   this.resetPasswordExpires = Date.now() + expiresMs;
   return token;
 };
-
-/**
- * Generate invite token
- */
-// userSchema.methods.generateInviteToken = function (expiresMs = 48 * 3600 * 1000) {
-//   const token = crypto.randomBytes(32).toString("hex");
-//   this.inviteToken = token;
-//   this.inviteExpires = Date.now() + expiresMs;
-//   this.status = "invited";
-//   return token;
-// };
-
-/**
- * Static: Find invited user by valid token
- */
-// userSchema.statics.findByValidInviteToken = function (token) {
-//   return this.findOne({
-//     inviteToken: token,
-//     inviteExpires: { $gt: Date.now() },
-//     status: "invited",
-//   });
-// };
 
 /**
  * Static: Find user by valid reset token

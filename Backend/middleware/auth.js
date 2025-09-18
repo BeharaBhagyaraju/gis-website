@@ -39,3 +39,14 @@ export const isSuperAdmin = (req, res, next) => {
     res.status(403).json({ message: "Access denied, Super Admin only" });
   }
 };
+
+
+//check is manager role
+
+export const isManager = (req, res, next) => {
+  if (req.user && (req.user.role === "manager" || req.user.role === "superadmin")) {
+    next();
+  } else {
+    res.status(403).json({ message: "Access denied, Manager only" });
+  }
+};
