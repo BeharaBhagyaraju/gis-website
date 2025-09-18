@@ -3,7 +3,7 @@ import mongoose from "mongoose";
 const categorySchema = new mongoose.Schema({
   name: {
     type: String,
-    enum: ["groundsurvey", "drone", "mli", "tli", "ali", "components"],
+    enum: ["groundsurvey", "drone", "mli", "tli", "ali", "others"],
     required: true,
   }, // e.g., "Ground Survey"
   subCategories: [
@@ -26,7 +26,7 @@ const categorySchema = new mongoose.Schema({
           "batteries",
           "chargers",
           "cables",
-          "others",
+          "components",
         ],
         required: true,
       }, // e.g., "DGPS"

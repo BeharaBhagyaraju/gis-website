@@ -1,13 +1,17 @@
 import express from "express";
 import { addGadget, removeGadget , getStore , addCategory,addSubCategory } from "../controllers/store.controller.js";
-import { protect, isManager } from "../middleware/auth.js";
+import { protect, isManager, iseveryone } from "../middleware/auth.js";
 
 
 const router = express.Router();
 
 
-// Manager: View store
-router.get("/all", protect, isManager, getStore);
+// Manager & surveyor: View store
+router.get("/all", protect, iseveryone, getStore);
+
+//fetch the gadgets from the store by using  categories and subcategories
+
+router.get("/:categoryId/:subCategoryName", protect, iseveryone, getGadetsByCategory);
 
 //add a category
 

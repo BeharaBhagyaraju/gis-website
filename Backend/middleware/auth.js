@@ -50,3 +50,22 @@ export const isManager = (req, res, next) => {
     res.status(403).json({ message: "Access denied, Manager only" });
   }
 };
+
+
+//access to everyone
+export const iseveryone = (req , res, next) =>{
+  if(req.user && (req.user.role === "surveyor" || req.user.role === "manager" || req.user.role === "superadmin")){
+    next();
+  } else {
+    res.status(403).json({ message: "Access denied, make sure you are logged in" });
+  }
+}
+
+//access to surveyor only
+export const isSurveyor = (req , res, next) =>{
+  if(req.user && ((req.user.role === "surveyor")  || (req.user.role === "superadmin"))){
+    next();
+  } else {
+    res.status(403).json({ message: "Access denied, Surveyor only" });
+  }
+};
