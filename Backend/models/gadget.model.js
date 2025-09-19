@@ -13,6 +13,6 @@ const gadgetSchema = new mongoose.Schema({
     ref: "User", // Assigned surveyor
     default: null,
   },
-});
+},{timestamps: true});
 
 export const Gadget = mongoose.model("Gadget", gadgetSchema);

@@ -1,5 +1,5 @@
 import express from "express";
-import { addGadget, removeGadget , getStore , addCategory,addSubCategory } from "../controllers/store.controller.js";
+import { addGadget, removeGadget , getStore , addCategory, addSubCategory , getGadetsByCategory } from "../controllers/store.controller.js";
 import { protect, isManager, iseveryone } from "../middleware/auth.js";
 
 
@@ -11,7 +11,7 @@ router.get("/all", protect, iseveryone, getStore);
 
 //fetch the gadgets from the store by using  categories and subcategories
 
-router.get("/:categoryId/:subCategoryName", protect, iseveryone, getGadetsByCategory);
+router.get("/:categoryId/:subCategoryName/all", protect, iseveryone, getGadetsByCategory);
 
 //add a category
 
