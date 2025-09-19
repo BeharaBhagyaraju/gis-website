@@ -185,3 +185,26 @@ export const logout = async (req, res) => {
     console.log(error);
   }
 };
+
+
+//create a dashboard for the manager
+
+export const getAllSurveyors = async (req, res) => {
+  try {
+    // Ensure only manager can access
+    if (req.user.role !== "manager") {
+      return res.status(403).json({ success: false, message: "Access denied" });
+    }
+
+    const surveyors = await User.find({ role: "surveyor" }).select("-password");
+
+    res.status(200).json({
+      success: true,
+      message: "Surveyors fetched successfully",
+      surveyors,
+    });
+  } catch (err) {
+    console.error("Error fetching surveyors:", err);
+    res.status(500).json({ success: false, message: "Server error" });
+  }
+};

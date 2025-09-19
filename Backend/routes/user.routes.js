@@ -5,9 +5,10 @@ import {
   loginUser,
   requestPasswordReset,
   resetPassword,
-  logout
+  logout,
+  getAllSurveyors
 } from "../controllers/user.controller.js";
-import { protect, isSuperAdmin } from "../middleware/auth.js";
+import { protect, isSuperAdmin, isManager } from "../middleware/auth.js";
 
 const router = express.Router();
 
@@ -40,5 +41,9 @@ router.post("/reset-password/:token", resetPassword);
 
 
 router.get("/logout", protect, logout);
+
+// Get all surveyors (for manager)
+
+router.get("/surveyors", protect, isManager, getAllSurveyors);
 
 export default router;
