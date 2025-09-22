@@ -3,13 +3,18 @@ import { ModeToggle } from "./modeToggler";
 import { useState } from "react";
 import { Menu, X } from "lucide-react";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { useDispatch, useSelector } from "react-redux";
 import { logout } from "../store/authSlice";
 
 function Navbar() {
   const [isOpen, setIsOpen] = useState(false);
   const user = useSelector((state) => state.auth.user);
+  const cart = useSelector((state) => state.cart);
   const dispatch = useDispatch();
 
   const handleLogout = () => {
@@ -30,13 +35,33 @@ function Navbar() {
 
         {/* Desktop Menu */}
         <div className="hidden md:flex flex-auto gap-6 text-gray-700 dark:text-gray-300 font-medium">
-          <Link to="/dashboard" className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
+          <Link
+            to="/dashboard"
+            className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+          >
             Dashboard
           </Link>
-          <Link to="/cart" className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
+          <Link
+            to="/cart"
+            className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors relative"
+          >
             Cart
+            {cart.totalQuantity > 0 && (
+              <span className="absolute -top-2 -right-3 bg-red-500 text-white text-xs w-5 h-5 flex items-center justify-center rounded-full">
+                {cart.totalQuantity}
+              </span>
+            )}
           </Link>
-          <Link to="/requests" className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
+          <Link
+            to="/store"
+            className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+          >
+            Store
+          </Link>
+          <Link
+            to="/requests"
+            className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+          >
             Requests
           </Link>
         </div>
@@ -44,9 +69,12 @@ function Navbar() {
         {/* Right Side: Dark Mode + Avatar/Login */}
         <div className="flex items-center gap-3">
           <ModeToggle />
-          
+
           {!user ? (
-            <Link to="/login" className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors font-medium">
+            <Link
+              to="/login"
+              className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors font-medium"
+            >
               Login
             </Link>
           ) : (
@@ -54,14 +82,23 @@ function Navbar() {
               <PopoverTrigger asChild>
                 <div className="cursor-pointer">
                   <Avatar>
-                    <AvatarImage src={user.avatar || "https://via.placeholder.com/150"} alt="User Avatar" />
-                    <AvatarFallback>{user.name?.[0]?.toUpperCase() || "U"}</AvatarFallback>
+                    <AvatarImage
+                      src={user.avatar || "https://via.placeholder.com/150"}
+                      alt="User Avatar"
+                    />
+                    <AvatarFallback>
+                      {user.name?.[0]?.toUpperCase() || "U"}
+                    </AvatarFallback>
                   </Avatar>
                 </div>
               </PopoverTrigger>
               <PopoverContent className="w-56 p-4">
-                <p className="font-semibold text-gray-800 dark:text-gray-100">{user.name}</p>
-                <p className="text-sm text-gray-500 dark:text-gray-400">{user.email}</p>
+                <p className="font-semibold text-gray-800 dark:text-gray-100">
+                  {user.name}
+                </p>
+                <p className="text-sm text-gray-500 dark:text-gray-400">
+                  {user.email}
+                </p>
                 <hr className="my-2 border-gray-300 dark:border-gray-700" />
                 <button
                   onClick={handleLogout}
@@ -86,18 +123,41 @@ function Navbar() {
       {/* Mobile Dropdown */}
       {isOpen && (
         <div className="md:hidden mt-3 flex flex-col gap-3 text-gray-700 dark:text-gray-300 font-medium">
-          <Link to="/dashboard" onClick={() => setIsOpen(false)} className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
+          <Link
+            to="/dashboard"
+            onClick={() => setIsOpen(false)}
+            className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+          >
             Dashboard
           </Link>
-          <Link to="/cart" onClick={() => setIsOpen(false)} className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
+          <Link
+            to="/cart"
+            onClick={() => setIsOpen(false)}
+            className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+          >
             Cart
           </Link>
-          <Link to="/requests" onClick={() => setIsOpen(false)} className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
+          <Link
+            to="/store"
+            onClick={() => setIsOpen(false)}
+            className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+          >
+            Store
+          </Link>
+          <Link
+            to="/requests"
+            onClick={() => setIsOpen(false)}
+            className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+          >
             Requests
           </Link>
 
           {!user ? (
-            <Link to="/login" onClick={() => setIsOpen(false)} className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
+            <Link
+              to="/login"
+              onClick={() => setIsOpen(false)}
+              className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+            >
               Login
             </Link>
           ) : (
