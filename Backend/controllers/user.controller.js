@@ -191,10 +191,6 @@ export const logout = async (req, res) => {
 
 export const getAllSurveyors = async (req, res) => {
   try {
-    // Ensure only manager can access
-    if (req.user.role !== "manager") {
-      return res.status(403).json({ success: false, message: "Access denied" });
-    }
 
     const surveyors = await User.find({ role: "surveyor" }).select("-password");
 
@@ -205,6 +201,27 @@ export const getAllSurveyors = async (req, res) => {
     });
   } catch (err) {
     console.error("Error fetching surveyors:", err);
+    res.status(500).json({ success: false, message: "Server error" });
+  }
+};
+
+// Get user by ID
+export const getUserById = async (req, res) => {
+  try {
+    const { id } = req.params; // get user id from route params
+    const user = await User.findById(id).select("-password"); // exclude password
+
+    if (!user) {
+      return res.status(404).json({ success: false, message: "User not found" });
+    }
+
+    res.status(200).json({
+      success: true,
+      message: "User fetched successfully",
+      user,
+    });
+  } catch (err) {
+    console.error("Error fetching user by ID:", err);
     res.status(500).json({ success: false, message: "Server error" });
   }
 };

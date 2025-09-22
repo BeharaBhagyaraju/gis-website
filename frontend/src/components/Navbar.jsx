@@ -1,51 +1,78 @@
-import { Link, useLocation } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { ModeToggle } from "./modeToggler";
 import { useState } from "react";
 import { Menu, X } from "lucide-react";
+import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { useDispatch, useSelector } from "react-redux";
+import { logout } from "../store/authSlice";
 
 function Navbar() {
   const [isOpen, setIsOpen] = useState(false);
-  const location = useLocation(); // for active link highlight
+  const user = useSelector((state) => state.auth.user);
+  const dispatch = useDispatch();
 
-  const navItems = [
-    { path: "/dashboard", label: "Dashboard" },
-    { path: "/cart", label: "Cart" },
-    { path: "/requests", label: "Requests" },
-    { path: "/login", label: "Login" },
-  ];
+  const handleLogout = () => {
+    dispatch(logout());
+  };
 
   return (
-    <nav className="sticky top-0 z-50 bg-white/80 dark:bg-gray-900/80 backdrop-blur shadow-md">
-      <div className="flex  items-center px-3 py-2">
-        <div className="flex items-center p-3 mr-12">
+    <nav className="sticky top-0 z-50 bg-white/80 dark:bg-gray-900/80 backdrop-blur shadow-md px-6 py-3">
+      <div className="flex justify-between items-center">
+        {/* Branding */}
+        <div className="flex items-center gap-3 mr-10">
           <Link to="/dashboard">
             <h1 className="text-2xl font-bold text-blue-600 dark:text-blue-400">
               Gadget Store
             </h1>
           </Link>
         </div>
-        {/* Branding */}
 
         {/* Desktop Menu */}
-        <div className="hidden md:flex gap-12 text-gray-700 dark:text-gray-300 font-medium">
-          {navItems.map((item) => (
-            <Link
-              key={item.path}
-              to={item.path}
-              className={`transition-colors ${
-                location.pathname === item.path
-                  ? "text-blue-600 dark:text-blue-400 font-semibold"
-                  : "hover:text-blue-600 dark:hover:text-blue-400"
-              }`}
-            >
-              {item.label}
-            </Link>
-          ))}
+        <div className="hidden md:flex flex-auto gap-6 text-gray-700 dark:text-gray-300 font-medium">
+          <Link to="/dashboard" className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
+            Dashboard
+          </Link>
+          <Link to="/cart" className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
+            Cart
+          </Link>
+          <Link to="/requests" className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
+            Requests
+          </Link>
         </div>
 
-        {/* Right Side */}
-        <div className=" flex-row-reverse items-center gap-3 ml-auto flex">
+        {/* Right Side: Dark Mode + Avatar/Login */}
+        <div className="flex items-center gap-3">
           <ModeToggle />
+          
+          {!user ? (
+            <Link to="/login" className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors font-medium">
+              Login
+            </Link>
+          ) : (
+            <Popover>
+              <PopoverTrigger asChild>
+                <div className="cursor-pointer">
+                  <Avatar>
+                    <AvatarImage src={user.avatar || "https://via.placeholder.com/150"} alt="User Avatar" />
+                    <AvatarFallback>{user.name?.[0]?.toUpperCase() || "U"}</AvatarFallback>
+                  </Avatar>
+                </div>
+              </PopoverTrigger>
+              <PopoverContent className="w-56 p-4">
+                <p className="font-semibold text-gray-800 dark:text-gray-100">{user.name}</p>
+                <p className="text-sm text-gray-500 dark:text-gray-400">{user.email}</p>
+                <hr className="my-2 border-gray-300 dark:border-gray-700" />
+                <button
+                  onClick={handleLogout}
+                  className="w-full text-left px-2 py-1 text-red-500 hover:bg-red-50 dark:hover:bg-gray-700 rounded"
+                >
+                  Logout
+                </button>
+              </PopoverContent>
+            </Popover>
+          )}
+
           {/* Mobile Hamburger */}
           <button
             className="md:hidden text-gray-700 dark:text-gray-300"
@@ -57,28 +84,36 @@ function Navbar() {
       </div>
 
       {/* Mobile Dropdown */}
-      <div
-        className={`md:hidden transition-all duration-300 ease-in-out overflow-hidden ${
-          isOpen ? "max-h-60 opacity-100" : "max-h-0 opacity-0"
-        }`}
-      >
-        <div className="flex flex-col gap-3 px-6 pb-4 text-gray-700 dark:text-gray-300 font-medium bg-white/90 dark:bg-gray-900/90 rounded-md shadow-md">
-          {navItems.map((item) => (
-            <Link
-              key={item.path}
-              to={item.path}
-              onClick={() => setIsOpen(false)}
-              className={`transition-colors ${
-                location.pathname === item.path
-                  ? "text-blue-600 dark:text-blue-400 font-semibold"
-                  : "hover:text-blue-600 dark:hover:text-blue-400"
-              }`}
-            >
-              {item.label}
+      {isOpen && (
+        <div className="md:hidden mt-3 flex flex-col gap-3 text-gray-700 dark:text-gray-300 font-medium">
+          <Link to="/dashboard" onClick={() => setIsOpen(false)} className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
+            Dashboard
+          </Link>
+          <Link to="/cart" onClick={() => setIsOpen(false)} className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
+            Cart
+          </Link>
+          <Link to="/requests" onClick={() => setIsOpen(false)} className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
+            Requests
+          </Link>
+
+          {!user ? (
+            <Link to="/login" onClick={() => setIsOpen(false)} className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
+              Login
             </Link>
-          ))}
+          ) : (
+            <div className="flex flex-col gap-2 p-2">
+              <p className="font-semibold">{user.name}</p>
+              <p className="text-sm text-gray-500">{user.email}</p>
+              <button
+                onClick={handleLogout}
+                className="text-sm text-red-500 hover:underline mt-1"
+              >
+                Logout
+              </button>
+            </div>
+          )}
         </div>
-      </div>
+      )}
     </nav>
   );
 }

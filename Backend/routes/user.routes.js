@@ -6,7 +6,8 @@ import {
   requestPasswordReset,
   resetPassword,
   logout,
-  getAllSurveyors
+  getAllSurveyors,
+  getUserById
 } from "../controllers/user.controller.js";
 import { protect, isSuperAdmin, isManager } from "../middleware/auth.js";
 
@@ -45,5 +46,7 @@ router.get("/logout", protect, logout);
 // Get all surveyors (for manager)
 
 router.get("/surveyors", protect, isManager, getAllSurveyors);
+
+router.get("/surveyors/profile/:id", protect , getUserById);
 
 export default router;

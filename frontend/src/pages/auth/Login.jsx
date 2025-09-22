@@ -3,14 +3,16 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Link, useNavigate } from "react-router-dom";
+import { useDispatch } from "react-redux"; // ✅ import
 import { loginUser } from "../../services/authService";
-
+import { loginSuccess } from "../../store/authSlice"; // ✅ import your auth slice action
 
 function Login() {
   const [formData, setFormData] = useState({ email: "", password: "" });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const navigate = useNavigate();
+  const dispatch = useDispatch(); // ✅ initialize dispatch
 
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -23,12 +25,15 @@ function Login() {
 
     try {
       const data = await loginUser(formData);
-      console.log("Login success:", data);
 
-      // ✅ Example: Store token in localStorage
+      // ✅ Dispatch Redux action to update user state
+      dispatch(loginSuccess({ user: data.user, token: data.token }));
+
+      // ✅ Save token to localStorage if needed
       localStorage.setItem("token", data.token);
+      localStorage.setItem("user", JSON.stringify(data.user));
 
-      // ✅ Redirect user
+      // ✅ Redirect
       navigate("/dashboard");
     } catch (err) {
       setError(err.message || "Something went wrong");
@@ -68,10 +73,13 @@ function Login() {
               required
               className="rounded-lg"
             />
-            <Button type="submit" className="w-full rounded-lg">
-              Login
+            <Button type="submit" className="w-full rounded-lg" disabled={loading}>
+              {loading ? "Logging in..." : "Login"}
             </Button>
           </form>
+          {error && (
+            <p className="text-red-500 text-center text-sm mt-2">{error}</p>
+          )}
           <p className="mt-4 text-sm text-center text-gray-600 dark:text-gray-300">
             Don’t have an account?{" "}
             <Link
