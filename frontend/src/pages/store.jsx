@@ -1,6 +1,12 @@
 import { useEffect, useState } from "react";
 import api from "../api/axios";
-import { ChevronDown, ChevronRight, PanelLeft, X } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronRight,
+  PanelLeft,
+  X,
+  CheckCircle2,
+} from "lucide-react";
 
 function Store() {
   const [stores, setStores] = useState([]);
@@ -8,6 +14,12 @@ function Store() {
   const [loading, setLoading] = useState(true);
   const [openCategory, setOpenCategory] = useState(null);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+
+  // Modal states
+  const [showDialog, setShowDialog] = useState(false);
+  const [selectedGadget, setSelectedGadget] = useState(null);
+  const [quantity, setQuantity] = useState(1);
+  const [addedSuccess, setAddedSuccess] = useState(false);
 
   useEffect(() => {
     const fetchStores = async () => {
@@ -23,24 +35,39 @@ function Store() {
     fetchStores();
   }, []);
 
+  // 🛒 Add to Cart function
+  const handleAddToCart = async () => {
+    try {
+      const res = await api.post("/cart/add", {
+        gadgetId: selectedGadget._id,
+        quantity: Number(quantity),
+      });
+      console.log("Added to cart:", res.data);
+
+      setAddedSuccess(true); // ✅ Show tick animation
+      setTimeout(() => {
+        setShowDialog(false);
+        setAddedSuccess(false);
+        setQuantity(1);
+      }, 1500);
+    } catch (err) {
+      console.error("Error adding to cart:", err.response?.data || err.message);
+    }
+  };
+
   if (loading) return <p className="text-center mt-20">Loading store...</p>;
 
   return (
     <div className="flex h-screen">
-      {/* Sidebar (collapsible on mobile) */}
+      {/* Sidebar */}
       <aside
         className={`fixed md:static top-0 left-0 h-full w-64 bg-gray-100 dark:bg-gray-900 border-r border-gray-300 dark:border-gray-700 p-4 overflow-y-auto transform transition-transform duration-300 z-50
-          ${
-            isSidebarOpen
-              ? "translate-x-0"
-              : "-translate-x-full md:translate-x-0"
-          }`}
+          ${isSidebarOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"}`}
       >
         <div className="flex justify-between items-center mb-4">
           <h2 className="text-xl font-bold text-blue-600 dark:text-blue-400">
-             Categories
+            Categories
           </h2>
-          {/* Close button on mobile */}
           <button
             className="md:hidden text-gray-600 dark:text-gray-300"
             onClick={() => setIsSidebarOpen(false)}
@@ -52,7 +79,6 @@ function Store() {
         <div className="space-y-2">
           {stores.map((store) => (
             <div key={store._id} className="border-b dark:border-gray-700 pb-2">
-              {/* Category Header */}
               <button
                 className="flex justify-between items-center w-full px-2 py-2 rounded hover:bg-gray-200 dark:hover:bg-gray-800 transition"
                 onClick={() =>
@@ -67,7 +93,6 @@ function Store() {
                 )}
               </button>
 
-              {/* Subcategories */}
               {openCategory === store._id && store.subCategories.length > 0 && (
                 <div className="ml-4 mt-2 space-y-1">
                   {store.subCategories.map((sub) => (
@@ -80,7 +105,7 @@ function Store() {
                       }`}
                       onClick={() => {
                         setSelectedSubCategory(sub);
-                        setIsSidebarOpen(false); // close sidebar on mobile
+                        setIsSidebarOpen(false);
                       }}
                     >
                       {sub.name}
@@ -93,7 +118,7 @@ function Store() {
         </div>
       </aside>
 
-      {/* Overlay for mobile when sidebar is open */}
+      {/* Overlay for mobile */}
       {isSidebarOpen && (
         <div
           className="fixed inset-0 bg-black bg-opacity-50 z-40 md:hidden"
@@ -103,7 +128,6 @@ function Store() {
 
       {/* Main Content */}
       <main className="flex-1 p-6 overflow-y-auto">
-        {/* Mobile menu button */}
         <button
           className="md:hidden mb-4 text-gray-700 dark:text-gray-300"
           onClick={() => setIsSidebarOpen(true)}
@@ -125,7 +149,6 @@ function Store() {
           </p>
         )}
 
-        {/* Gadgets */}
         {selectedSubCategory && selectedSubCategory.gadgets.length > 0 && (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
             {selectedSubCategory.gadgets.map((gadget) => (
@@ -133,7 +156,6 @@ function Store() {
                 key={gadget._id}
                 className="bg-white dark:bg-gray-800 rounded-xl shadow-lg overflow-hidden border border-gray-200 dark:border-gray-700 hover:shadow-xl transition"
               >
-                {/* Image placeholder */}
                 <div className="h-40 bg-gray-100 dark:bg-gray-700 flex items-center justify-center">
                   <img
                     src="https://via.placeholder.com/150"
@@ -141,8 +163,6 @@ function Store() {
                     className="h-full w-full object-cover"
                   />
                 </div>
-
-                {/* Details */}
                 <div className="p-4">
                   <h3 className="text-lg font-bold truncate">{gadget.name}</h3>
                   <p
@@ -154,7 +174,13 @@ function Store() {
                   >
                     {gadget.status}
                   </p>
-                  <button className="mt-4 w-full py-2 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700">
+                  <button
+                    onClick={() => {
+                      setSelectedGadget(gadget);
+                      setShowDialog(true);
+                    }}
+                    className="mt-4 w-full py-2 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+                  >
                     Add to Cart
                   </button>
                 </div>
@@ -163,6 +189,52 @@ function Store() {
           </div>
         )}
       </main>
+
+      {/* Modal for quantity */}
+      {showDialog && (
+        <div className="fixed inset-0 flex items-center justify-center bg-black bg-opacity-50 z-50">
+          <div className="bg-white dark:bg-gray-800 rounded-xl p-6 shadow-lg w-80 text-center relative">
+            {!addedSuccess ? (
+              <>
+                <h2 className="text-xl font-bold mb-4">
+                  Add {selectedGadget?.name}
+                </h2>
+                <input
+                  type="number"
+                  min="1"
+                  value={quantity}
+                  onChange={(e) => setQuantity(e.target.value)}
+                  className="w-full border rounded px-3 py-2 mb-4 dark:bg-gray-700"
+                />
+                <div className="flex justify-between">
+                  <button
+                    onClick={() => setShowDialog(false)}
+                    className="px-4 py-2 bg-gray-300 dark:bg-gray-700 rounded-lg hover:bg-gray-400 dark:hover:bg-gray-600"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    onClick={handleAddToCart}
+                    className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+                  >
+                    Done
+                  </button>
+                </div>
+              </>
+            ) : (
+              <div className="flex flex-col items-center justify-center">
+                <CheckCircle2
+                  size={60}
+                  className="text-green-500 animate-bounce mb-2"
+                />
+                <p className="text-green-600 font-semibold">
+                  Successfully added!
+                </p>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

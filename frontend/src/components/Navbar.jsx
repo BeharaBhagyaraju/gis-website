@@ -28,7 +28,7 @@ function Navbar() {
         <div className="flex items-center gap-3 mr-10">
           <Link to="/dashboard">
             <h1 className="text-2xl font-bold text-blue-600 dark:text-blue-400">
-              Gadget Store
+              GEOKNO <span className="text-red-400">STORE</span> 
             </h1>
           </Link>
         </div>
