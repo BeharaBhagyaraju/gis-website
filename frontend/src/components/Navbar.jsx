@@ -59,10 +59,10 @@ function Navbar() {
             Store
           </Link>
           <Link
-            to="/requests"
+            to="/notifications"
             className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
           >
-            Requests
+            Notifications
           </Link>
         </div>
 
@@ -145,11 +145,11 @@ function Navbar() {
             Store
           </Link>
           <Link
-            to="/requests"
+            to="/notifications"
             onClick={() => setIsOpen(false)}
             className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
           >
-            Requests
+            Notifications
           </Link>
 
           {!user ? (

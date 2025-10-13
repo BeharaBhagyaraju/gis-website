@@ -22,14 +22,15 @@ export const addToCart = async (req, res) => {
 
     await cart.save();
 
-    res.status(200).json({ success: true, message: "Item added to cart", cart });
+    // populate before returning
+    const populatedCart = await Cart.findById(cart._id).populate("items.gadget");
+
+    res.status(200).json({ success: true, message: "Item added to cart", cart: populatedCart });
   } catch (err) {
     console.error("Error adding to cart:", err);
     res.status(500).json({ success: false, message: "Server error" });
   }
 };
-
-
 
 //  Get cart
 export const getCart = async (req, res) => {
@@ -48,10 +49,56 @@ export const getCart = async (req, res) => {
   }
 };
 
-
-
 //  Remove item from cart
 export const removeFromCart = async (req, res) => {
+  try {
+    const surveyorId = req.user._id;
+    const { gadgetId } = req.params;
+
+    const cart = await Cart.findOne({ surveyor: surveyorId }).populate("items.gadget");
+    if (!cart) {
+      return res.status(404).json({ success: false, message: "Cart not found" });
+    }
+
+    const item = cart.items.find((item) => {
+      if (item.gadget._id) {
+        // populated
+        return item.gadget._id.toString() === gadgetId;
+      }
+      // unpopulated fallback
+      return item.gadget.toString() === gadgetId;
+    });
+
+    if (!item) {
+      return res.status(404).json({ success: false, message: "Item not found in cart" });
+    }
+
+    if (item.quantity > 1) {
+      item.quantity -= 1;
+    } else {
+      cart.items = cart.items.filter((i) => {
+        if (i.gadget._id) return i.gadget._id.toString() !== gadgetId;
+        return i.gadget.toString() !== gadgetId;
+      });
+    }
+
+    await cart.save();
+
+    // populate updated cart
+    const populatedCart = await Cart.findById(cart._id).populate("items.gadget");
+
+    res.status(200).json({ success: true, message: "Item removed from cart", cart: populatedCart });
+  } catch (err) {
+    console.error("Error removing from cart:", err);
+    res.status(500).json({ success: false, message: "Server error" });
+  }
+};
+
+
+
+//remove  gadjet from the cart
+// Directly delete item from cart
+export const deleteFromCart = async (req, res) => {
   try {
     const surveyorId = req.user._id;
     const { gadgetId } = req.params;
@@ -60,25 +107,16 @@ export const removeFromCart = async (req, res) => {
     if (!cart) {
       return res.status(404).json({ success: false, message: "Cart not found" });
     }
-    const item = cart.items.find(item => item.gadget.toString() === gadgetId);
-    if (!item) {
-      return res.status(404).json({ success: false, message: "Item not found in cart" });
-    }
-    if (item.quantity > 1) {
-      item.quantity -= 1;
-    } else {
-      cart.items = cart.items.filter(item => item.gadget.toString() !== gadgetId);
-    }
 
+    cart.items = cart.items.filter(item => item.gadget.toString() !== gadgetId);
     await cart.save();
 
-    res.status(200).json({ success: true, message: "Item removed from cart", cart });
+    res.status(200).json({ success: true, message: "Item deleted completely", cart });
   } catch (err) {
-    console.error("Error removing from cart:", err);
+    console.error("Error deleting from cart:", err);
     res.status(500).json({ success: false, message: "Server error" });
   }
 };
-
 
 
 //  Clear cart

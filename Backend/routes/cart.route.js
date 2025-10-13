@@ -1,4 +1,4 @@
-import { addToCart , removeFromCart , getCart , clearCart } from "../controllers/cart.controller.js";
+import { addToCart , removeFromCart , getCart , clearCart , deleteFromCart } from "../controllers/cart.controller.js";
 import express from "express";
 import { isSurveyor, protect } from "../middleware/auth.js";
 
@@ -16,5 +16,8 @@ router.delete("/remove/:gadgetId", protect, isSurveyor, removeFromCart);
 
 // clear cart
 router.delete("/clear", protect, isSurveyor, clearCart);
+
+
+router.delete("/delete/:gadgetId", protect, isSurveyor, deleteFromCart);
 
 export default router;

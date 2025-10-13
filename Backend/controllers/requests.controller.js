@@ -103,9 +103,13 @@ export const getRequests = async (req, res) => {
     let requests;
 
     if (req.user.role === "manager") {
-      requests = await Request.find().populate("surveyor items.gadget");
+      requests = await Request.find()
+        .populate("surveyor", "name email") // populate name & email only
+        .populate("items.gadget");
     } else {
-      requests = await Request.find({ surveyor: req.user._id }).populate("items.gadget");
+      requests = await Request.find({ surveyor: req.user._id })
+        .populate("surveyor", "name email") // populate surveyor here too
+        .populate("items.gadget");
     }
 
     res.status(200).json({ success: true, requests });
