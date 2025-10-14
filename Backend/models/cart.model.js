@@ -8,6 +8,11 @@ const cartSchema = new mongoose.Schema({
     required: true,
     unique: true, // one cart per surveyor
   },
+  project: {
+     type: mongoose.Schema.Types.ObjectId,
+      ref: "Project",
+    },
+
   items: [
     {
       gadget: {

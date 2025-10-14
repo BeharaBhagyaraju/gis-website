@@ -23,7 +23,8 @@ const projectSchema = new mongoose.Schema(
     assignedSurveyors: [
       {
         type: mongoose.Schema.Types.ObjectId,
-        ref: "User", // Surveyors working under this project
+        ref: "User",
+        default: [], // Surveyors working under this project
       },
     ],
 

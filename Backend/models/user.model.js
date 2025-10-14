@@ -38,11 +38,43 @@ const userSchema = new mongoose.Schema(
       default: "active",
     },
 
+    managedProjects: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "Project",
+      },
+    ],
+
+    assignedProjects: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "Project",
+      },
+    ],
+
+    assignedGadgets: [
+      {
+        gadget: {
+          type: mongoose.Schema.Types.ObjectId,
+          ref: "Gadget",
+        },
+        project: {
+          type: mongoose.Schema.Types.ObjectId,
+          ref: "Project",
+        },
+        quantity: {
+          type: Number,
+          default: 1,
+        },
+      },
+    ],
+
 
     resetPasswordToken: {
       type: String,
       default: null,
     },
+    
     resetPasswordExpires: {
       type: Date,
       default: null,

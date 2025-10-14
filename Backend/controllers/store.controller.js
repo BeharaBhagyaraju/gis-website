@@ -96,7 +96,7 @@ export const addSubCategory = async (req, res) => {
     }
 
     // Find category
-    const category = await Category.findOne(categoryId);
+    const category = await Category.findById(categoryId);
     console.log(category);
     if (!category) {
       return res.status(404).json({ success: false, message: "Category not found" });

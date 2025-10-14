@@ -17,7 +17,7 @@ export const createProject = async (req, res) => {
       startDate,
       deadline,
       assignedManager: req.user._id,
-      surveyors: [], // initially empty
+      assignedSurveyors: [], // initially empty
     });
 
     res.status(201).json({
@@ -41,13 +41,13 @@ export const assignSurveyorsToProject = async (req, res) => {
     if (!project) return res.status(404).json({ message: "Project not found" });
 
     // Only manager who created project can assign
-    if (project.manager.toString() !== req.user._id.toString()) {
+    if (project.assignedManager.toString() !== req.user._id.toString()) {
       return res.status(403).json({ message: "Access denied" });
     }
 
     // Add surveyors without duplicates
     surveyorIds.forEach((id) => {
-      if (!project.surveyors.includes(id)) project.surveyors.push(id);
+      if (!project.assignedSurveyors.includes(id)) project.assignedSurveyors.push(id);
     });
 
     await project.save();
