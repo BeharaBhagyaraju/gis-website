@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useSelector } from "react-redux";
 import api from "../api/axios";
 import {
   ChevronDown,
@@ -20,6 +21,8 @@ function Store() {
   const [selectedGadget, setSelectedGadget] = useState(null);
   const [quantity, setQuantity] = useState(1);
   const [addedSuccess, setAddedSuccess] = useState(false);
+  const user = useSelector((state) => state.auth.user);
+  const userRole = user?.role;
 
   useEffect(() => {
     const fetchStores = async () => {
@@ -62,7 +65,11 @@ function Store() {
       {/* Sidebar */}
       <aside
         className={`fixed md:static top-0 left-0 h-full w-64 bg-gray-100 dark:bg-gray-900 border-r border-gray-300 dark:border-gray-700 p-4 overflow-y-auto transform transition-transform duration-300 z-50
-          ${isSidebarOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"}`}
+          ${
+            isSidebarOpen
+              ? "translate-x-0"
+              : "-translate-x-full md:translate-x-0"
+          }`}
       >
         <div className="flex justify-between items-center mb-4">
           <h2 className="text-xl font-bold text-blue-600 dark:text-blue-400">
@@ -174,15 +181,18 @@ function Store() {
                   >
                     {gadget.status}
                   </p>
-                  <button
-                    onClick={() => {
-                      setSelectedGadget(gadget);
-                      setShowDialog(true);
-                    }}
-                    className="mt-4 w-full py-2 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700"
-                  >
-                    Add to Cart
-                  </button>
+                  {/* Show "Add to Cart" only for surveyors */}
+                  {userRole === "surveyor" && (
+                    <button
+                      onClick={() => {
+                        setSelectedGadget(gadget);
+                        setShowDialog(true);
+                      }}
+                      className="mt-4 w-full py-2 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+                    >
+                      Add to Cart
+                    </button>
+                  )}
                 </div>
               </div>
             ))}
@@ -190,7 +200,7 @@ function Store() {
         )}
       </main>
 
-      {/* Modal for quantity */}
+      {/* Model for quantity */}
       {showDialog && (
         <div className="fixed inset-0 flex items-center justify-center bg-black bg-opacity-50 z-50">
           <div className="bg-white dark:bg-gray-800 rounded-xl p-6 shadow-lg w-80 text-center relative">
