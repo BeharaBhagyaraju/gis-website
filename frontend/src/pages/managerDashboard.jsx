@@ -20,7 +20,7 @@ function ManagerDashboard() {
         setLoading(false);
       }
     };
-    fetchSurveyors();
+    fetchSurveyors();``
   }, []);
 
   if (loading) return <p className="text-center mt-20 text-gray-600 dark:text-gray-300">Loading...</p>;

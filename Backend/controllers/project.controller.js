@@ -16,6 +16,7 @@ export const createProject = async (req, res) => {
       name,
       startDate,
       deadline,
+      description: req.body.description || "",
       assignedManager: req.user._id,
       assignedSurveyors: [], // initially empty
     });
@@ -69,15 +70,77 @@ export const getProjectSurveyors = async (req, res) => {
   try {
     const { projectId } = req.params;
 
-    const project = await Project.findById(projectId).populate("surveyors", "-password");
+    const project = await Project.findById(projectId).populate("assignedSurveyors", "-password");
     if (!project) return res.status(404).json({ message: "Project not found" });
 
     res.status(200).json({
       success: true,
-      surveyors: project.surveyors,
+      surveyors: project.assignedSurveyors,
     });
   } catch (err) {
     console.error("Error fetching project surveyors:", err);
     res.status(500).json({ success: false, message: "Server error" });
+  }
+};
+
+
+export const getProjectsByManager = async (req, res) => {
+  try {
+    const { managerId } = req.params; // or from req.user._id if you’re using JWT middleware
+
+    const projects = await Project.find({ assignedManager: managerId })
+      .populate("assignedSurveyors", "name email ") // populate surveyor names/emails
+      .sort({ createdAt: -1 });
+
+    if (!projects || projects.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "No projects found for this manager",
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      count: projects.length,
+      projects,
+    });
+  } catch (error) {
+    console.error("Error fetching projects:", error);
+    res.status(500).json({
+      success: false,
+      message: "Server error while fetching projects",
+      error: error.message,
+    });
+  }
+};
+
+
+export const getProjectDetails = async (req, res) => {
+  try {
+    const { projectId } = req.params;
+
+    // Use correct model name (Project) and optionally populate surveyors and gadgets
+    const project = await Project.findById(projectId)
+      .populate("assignedSurveyors", "-password") // surveyors details without password
+      .populate("assignedGadgets.gadget"); // populate gadget info
+
+    if (!project) {
+      return res.status(404).json({
+        success: false,
+        message: "Project not found",
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      project,
+    });
+  } catch (error) {
+    console.error("Error fetching project details:", error);
+    res.status(500).json({
+      success: false,
+      message: "Server error while fetching project details",
+      error: error.message,
+    });
   }
 };

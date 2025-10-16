@@ -7,8 +7,11 @@ import SurveyorDetails from "./pages/surveyorDetailsPage";
 import Store from "./pages/store";
 import CartPage from "./pages/cart";
 import { Toaster } from "sonner";
+import ManagerProjects from "./pages/managerProjects";
 import NotificationsPage from "./pages/NotificationsPage";
+import CreateProject from "./pages/createProject";
 
+import ProjectDetails from "./pages/projectDetails";
 export default function App() {
   return (
     <ThemeProvider>
@@ -22,8 +25,14 @@ export default function App() {
           <Route path="/store" element={<Store />} />
           <Route path="/cart" element={<CartPage />} />
           <Route path="/notifications" element={<NotificationsPage />} />
+          <Route path = "/projects" element = {<ManagerProjects />} />
+          <Route path = "/projects/create" element = {<CreateProject />} />
+          <Route path="/projects/details/:projectId" element={<ProjectDetails />} />
         </Routes>
       </Router>
     </ThemeProvider>
   );
 }
+
+
+
