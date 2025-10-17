@@ -29,7 +29,7 @@ function ManagerDashboard() {
   return (
     <div className="p-4 md:p-6 max-w-7xl mx-auto">
       <h1 className="text-3xl font-bold mb-6 text-gray-800 dark:text-white text-center ">
-        Surveyors Dashboard
+        Engineers Dashboard ``
       </h1>
 
       {/* Surveyor Cards */}

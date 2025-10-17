@@ -10,6 +10,7 @@ import { Toaster } from "sonner";
 import ManagerProjects from "./pages/managerProjects";
 import NotificationsPage from "./pages/NotificationsPage";
 import CreateProject from "./pages/createProject";
+import Error403 from "./components/error403";
 
 import ProjectDetails from "./pages/projectDetails";
 export default function App() {
@@ -28,6 +29,7 @@ export default function App() {
           <Route path = "/projects" element = {<ManagerProjects />} />
           <Route path = "/projects/create" element = {<CreateProject />} />
           <Route path="/projects/details/:projectId" element={<ProjectDetails />} />
+          <Route path = "/error403" element = {<Error403 />} />
         </Routes>
       </Router>
     </ThemeProvider>

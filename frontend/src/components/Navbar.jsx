@@ -21,48 +21,63 @@ function Navbar() {
     dispatch(logout());
   };
 
+  // Helper: check if the user is a manager
+  const isManager = user?.role === "manager";
+
   return (
     <nav className="sticky top-0 z-50 bg-white/80 dark:bg-gray-900/80 backdrop-blur shadow-md px-6 py-3">
       <div className="flex justify-between items-center">
         {/* Branding */}
         <div className="flex items-center gap-3 mr-10">
-          <Link to="/dashboard">
-            <h1 className="text-2xl font-bold text-blue-600 dark:text-blue-400">
-              GEOKNO <span className="text-red-400">STORE</span> 
-            </h1>
-          </Link>
+          {user && isManager ? (
+            <Link to="/dashboard">
+              <h1 className="text-2xl font-bold text-blue-600 dark:text-blue-400">
+                GEOKNO <span className="text-red-400">STORE</span>
+              </h1>
+            </Link>
+          ) : (
+            <Link to="/store">
+              <h1 className="text-2xl font-bold text-blue-600 dark:text-blue-400">
+                GEOKNO <span className="text-red-400">STORE</span>
+              </h1>
+            </Link>
+          )}
         </div>
 
         {/* Desktop Menu */}
         <div className="hidden md:flex flex-auto gap-6 text-gray-700 dark:text-gray-300 font-medium">
-          <Link
-            to="/dashboard"
-            className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
-          >
-            Dashboard
-          </Link>
-          <Link
-            to="/cart"
-            className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors relative"
-          >
-            Cart
-            {cart.totalQuantity > 0 && (
-              <span className="absolute -top-2 -right-3 bg-red-500 text-white text-xs w-5 h-5 flex items-center justify-center rounded-full">
-                {cart.totalQuantity}
-              </span>
-            )}
-          </Link>
+          {/* Visible only for MANAGER */}
+          {isManager && (
+            <>
+              <Link
+                to="/dashboard"
+                className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+              >
+                HOME
+              </Link>
+
+              <Link
+                to="/projects"
+                className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+              >
+                PROJECTS
+              </Link>
+            </>
+          )}
+
+          {/* Visible for all users */}
           <Link
             to="/store"
             className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
           >
-            Store
+            STORE
           </Link>
+
           <Link
             to="/notifications"
             className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
           >
-            Notifications
+            NOTIFICATIONS
           </Link>
         </div>
 
@@ -75,7 +90,7 @@ function Navbar() {
               to="/login"
               className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors font-medium"
             >
-              Login
+              LOGIN
             </Link>
           ) : (
             <Popover>
@@ -123,34 +138,65 @@ function Navbar() {
       {/* Mobile Dropdown */}
       {isOpen && (
         <div className="md:hidden mt-3 flex flex-col gap-3 text-gray-700 dark:text-gray-300 font-medium">
-          <Link
-            to="/dashboard"
-            onClick={() => setIsOpen(false)}
-            className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
-          >
-            Dashboard
-          </Link>
-          <Link
-            to="/cart"
-            onClick={() => setIsOpen(false)}
-            className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
-          >
-            Cart
-          </Link>
-          <Link
-            to="/store"
-            onClick={() => setIsOpen(false)}
-            className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
-          >
-            Store
-          </Link>
-          <Link
-            to="/notifications"
-            onClick={() => setIsOpen(false)}
-            className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
-          >
-            Notifications
-          </Link>
+          {/* Manager-only items */}
+          {isManager ? (
+            <>
+              <Link
+                to="/dashboard"
+                onClick={() => setIsOpen(false)}
+                className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+              >
+                HOME
+              </Link>
+
+              <Link
+                to="/projects"
+                onClick={() => setIsOpen(false)}
+                className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+              >
+                PROJECTS
+              </Link>
+              <Link
+                to="/store"
+                onClick={() => setIsOpen(false)}
+                className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+              >
+                STORE
+              </Link>
+              <Link
+                to="/notifications"
+                onClick={() => setIsOpen(false)}
+                className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+              >
+                NOTIFICATIONS
+              </Link>
+            </>
+          ) : (
+            <>
+              <Link
+                to="/store"
+                onClick={() => setIsOpen(false)}
+                className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+              >
+                STORE
+              </Link>
+              <Link
+                to="/cart"
+                onClick={() => setIsOpen(false)}
+                className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+              >
+                CART ({cart.items.length})
+              </Link>
+              <Link
+                to="/notifications"
+                onClick={() => setIsOpen(false)}
+                className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+              >
+                NOTIFICATIONS
+              </Link>
+            </>
+          )}
+          {/* Common links */}
 
           {!user ? (
             <Link
@@ -158,7 +204,7 @@ function Navbar() {
               onClick={() => setIsOpen(false)}
               className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
             >
-              Login
+              LOGIN
             </Link>
           ) : (
             <div className="flex flex-col gap-2 p-2">

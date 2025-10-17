@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import api from "../api/axios";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { useSelector } from "react-redux";
 
 const CreateProject = () => {
   const navigate = useNavigate();
@@ -17,26 +18,39 @@ const CreateProject = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  // ✅ Handle input change only
+  const user = useSelector((state) => state.auth.user);
+  const isManager = user?.role === "manager";
+
+  // ✅ Redirect if user is not manager
+  useEffect(() => {
+    if (!isManager) {
+      navigate("/error403");
+    }
+  }, [isManager, navigate]);
+
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
-  // ✅ Handle form submit
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
     setLoading(true);
 
     try {
-      await api.post("/projects/create", formData);
-      navigate("/projects");
+      if (isManager) {
+        await api.post("/projects/create", formData);
+        navigate("/projects");
+      }
     } catch (err) {
       setError(err.response?.data?.message || "Failed to create project");
     } finally {
       setLoading(false);
     }
   };
+
+  // ✅ Render nothing if user is not manager, navigation happens in useEffect
+  if (!isManager) return null;
 
   return (
     <div className="max-w-2xl mx-auto p-6">
@@ -89,7 +103,7 @@ const CreateProject = () => {
 
         {/* End Date */}
         <div>
-          <Label htmlFor="endDate">End Date</Label>
+          <Label htmlFor="deadline">End Date</Label>
           <Input
             type="date"
             name="deadline"

@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useParams ,  } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import api from "../api/axios";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { CalendarDays, Users } from "lucide-react";
+import { CalendarDays, Users, Plus } from "lucide-react";
 import { useSelector } from "react-redux";
+import { Button } from "@/components/ui/button"; // ✅ Import ShadCN Button
 
 function ManagerProjects() {
   const [projects, setProjects] = useState([]);
@@ -12,12 +13,12 @@ function ManagerProjects() {
   const [error, setError] = useState("");
   const navigate = useNavigate();
   const user = useSelector((state) => state.auth.user);
+
   useEffect(() => {
     const fetchProjects = async () => {
       try {
         const res = await api.get(`/projects/${user._id}/projects`); // GET all projects of the manager
         console.log("Fetched Projects:", res.data.projects);
-
         setProjects(res.data.projects || []);
       } catch (err) {
         setError(err.response?.data?.message || "Failed to fetch projects");
@@ -40,9 +41,21 @@ function ManagerProjects() {
 
   return (
     <div className="p-6 max-w-7xl mx-auto">
-      <h1 className="text-3xl font-bold mb-8 text-gray-800 dark:text-white text-center">
-        My Projects
-      </h1>
+      {/* Header + Create Button */}
+      <div className="flex flex-col sm:flex-row items-center justify-between mb-8 gap-4 ">
+        <h1 className="text-3xl font-bold text-gray-800 dark:text-white text-center sm:text-left ">
+          Projects
+        </h1>
+
+        {/* ✅ Create Project Button */}
+        <Button
+          onClick={() => navigate("/projects/create")}
+          className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2"
+        >
+          <Plus className="w-4 h-4" />
+          Create Project
+        </Button>
+      </div>
 
       {/* Project Cards Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">

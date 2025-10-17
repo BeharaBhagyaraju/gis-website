@@ -34,7 +34,11 @@ function Login() {
       localStorage.setItem("user", JSON.stringify(data.user));
 
       // ✅ Redirect
+      if (data.user.role === "manager") {
       navigate("/dashboard");
+    } else  {
+      navigate("/store");
+    }
     } catch (err) {
       setError(err.message || "Something went wrong");
     } finally {
@@ -80,7 +84,7 @@ function Login() {
           {error && (
             <p className="text-red-500 text-center text-sm mt-2">{error}</p>
           )}
-          <p className="mt-4 text-sm text-center text-gray-600 dark:text-gray-300">
+          {/* <p className="mt-4 text-sm text-center text-gray-600 dark:text-gray-300">
             Don’t have an account?{" "}
             <Link
               to="/signup"
@@ -88,7 +92,7 @@ function Login() {
             >
               Sign up
             </Link>
-          </p>
+          </p> */}
         </CardContent>
       </Card>
     </div>

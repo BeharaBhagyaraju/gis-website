@@ -128,7 +128,7 @@ export default function ProjectDetailsPage() {
       {/* Surveyors List */}
       <div>
         <h2 className="text-2xl font-semibold text-gray-800 dark:text-white mb-6 text-center">
-          Assigned Surveyors
+          Assigned Engineers
         </h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
           {surveyors.length > 0 ? (
@@ -158,12 +158,12 @@ export default function ProjectDetailsPage() {
             ))
           ) : (
             <p className="text-center col-span-full text-gray-600 dark:text-gray-300">
-              No surveyors assigned yet
+              No engineers assigned yet
             </p>
           )}
         </div>
 
-        {/* Add Surveyor Button */}
+        {/* Add Engineer Button */}
         <div className="flex justify-center mt-10">
           <Button
             onClick={handleToggleAddSurveyor}
