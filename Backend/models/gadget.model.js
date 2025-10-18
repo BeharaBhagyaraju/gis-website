@@ -5,6 +5,8 @@ const gadgetSchema = new mongoose.Schema(
   {
     name: { type: String, required: true }, // Gadget name e.g., "Leica DGPS-1200"
 
+    serialNumber: { type: String, required: true, unique: true }, // Unique serial number for each gadget
+
     // Category info for filtering and reporting
     category: { type: mongoose.Schema.Types.ObjectId, ref: "Category" },
     subCategory: { type: String }, // e.g., "dgps", "drones"

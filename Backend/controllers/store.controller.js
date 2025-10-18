@@ -128,10 +128,20 @@ export const addSubCategory = async (req, res) => {
 export const addGadget = async (req, res) => {
     try {
     const { categoryId, subCategoryName } = req.params;
-    const { name } = req.body; // Gadget name
+    const { name, serialNumber , totalQuantity } = req.body; 
+
+    if (!name || !serialNumber) {
+    return res.status(400).json({ success: false, message: "Gadget name and serial number are required" });
+    }
     
     // Create new gadget
-    const newGadget = await Gadget.create({ name });
+    const newGadget = await Gadget.create({
+      name,
+      serialCode,
+      description,
+      totalQuantity: totalQuantity || 1,
+      availableQuantity: totalQuantity || 1,
+    });
 
     // Find category and push gadget into the correct subcategory
     const category = await Category.findById(categoryId);
@@ -176,6 +186,7 @@ export const removeGadget = async (req, res) => {
 
     // Remove gadget reference from the subcategory
     const category = await Category.findById(categoryId);
+    console.log(category);
     if (!category) {
       return res.status(404).json({ success: false, message: "Category not found" });
     }

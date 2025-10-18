@@ -18,7 +18,7 @@ router.get("/:categoryId/:subCategoryName/all", protect, iseveryone, getGadetsBy
 router.post("/add-category", protect, isManager, addCategory);
 
 //adding the new subcategory by using the category id
-router.post("/:categoryid/add-subcategory", protect, isManager, addSubCategory); 
+router.post("/:categoryId/add-subcategory", protect, isManager, addSubCategory); 
 
 // Manager: Add gadget
 router.post("/:categoryId/:subCategoryName/add",protect,isManager,addGadget);
