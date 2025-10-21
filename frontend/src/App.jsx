@@ -12,8 +12,11 @@ import NotificationsPage from "./pages/NotificationsPage";
 import CreateProject from "./pages/createProject";
 import Error403 from "./components/error403";
 import AddCategory from "./pages/addCategories";
-
+import GadgetsPage from "./pages/gadgetsPage";
 import ProjectDetails from "./pages/projectDetails";
+import GadgetCard from "./components/gadgetCard";
+import AddGadgetModal from "./components/addGadgetModal";
+
 export default function App() {
   return (
     <ThemeProvider>
@@ -32,6 +35,8 @@ export default function App() {
           <Route path="/projects/details/:projectId" element={<ProjectDetails />} />
           <Route path = "/error403" element = {<Error403 />} />
           <Route path = "/categories/add" element = {<AddCategory />} />
+          <Route path = "/gadgets" element = {<GadgetsPage />} />
+          <Route path = "/gadgets/add" element = {<AddGadgetModal />} />
         </Routes>
       </Router>
     </ThemeProvider>

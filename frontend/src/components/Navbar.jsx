@@ -47,13 +47,19 @@ function Navbar() {
         {/* Desktop Menu */}
         <div className="hidden md:flex flex-auto gap-6 text-gray-700 dark:text-gray-300 font-medium">
           {/* Visible only for MANAGER */}
-          {isManager && (
+          {isManager ? (
             <>
               <Link
                 to="/dashboard"
                 className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
               >
                 HOME
+              </Link>
+              <Link
+                to="/store"
+                className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+              >
+                STORE
               </Link>
 
               <Link
@@ -62,16 +68,29 @@ function Navbar() {
               >
                 PROJECTS
               </Link>
+              <Link
+                to="/gadgets"
+                className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+              >
+                GADGETS
+              </Link>
+            </>
+          ) : (
+            <>
+              <Link
+                to="/store"
+                className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+              >
+                STORE
+              </Link>
+              <Link
+                to="/cart"
+                className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+              >
+                CART({cart.items.length})
+              </Link>
             </>
           )}
-
-          {/* Visible for all users */}
-          <Link
-            to="/store"
-            className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
-          >
-            STORE
-          </Link>
 
           <Link
             to="/notifications"
