@@ -2,16 +2,24 @@ import { Request } from "../models/cartRequest.model.js";
 import { Cart } from "../models/cart.model.js";
 import { Notification } from "../models/notifications.model.js";
 import { Gadget } from "../models/gadget.model.js";
+import User from "../models/user.model.js";
+import { Project } from "../models/project.model.js";
 import dotenv from "dotenv";
 dotenv.config();
 
-// surveyors requests....
-
+// 🟢 Surveyor submits a request (with project selection)
 export const submitRequest = async (req, res) => {
   try {
     const surveyorId = req.user._id;
+    const { items } = req.body; // Array: [{ gadgetId, quantity, projectId }, ...]
 
-    // Get surveyor's cart
+    if (!items || items.length === 0) {
+      return res
+        .status(400)
+        .json({ success: false, message: "No items provided" });
+    }
+
+    // Fetch the surveyor's cart
     const cart = await Cart.findOne({ surveyor: surveyorId }).populate(
       "items.gadget"
     );
@@ -19,46 +27,102 @@ export const submitRequest = async (req, res) => {
       return res.status(400).json({ success: false, message: "Cart is empty" });
     }
 
-    // Create request from cart items
-    const request = await Request.create({
-      surveyor: surveyorId,
-      items: cart.items.map((item) => ({
-        gadget: item.gadget._id,
-        quantity: item.quantity,
-      })),
-    });
+    // Prepare requests grouped by project
+    const requestsToCreate = {};
 
-    // Clear cart after submitting request
-    cart.items = [];
-    await cart.save();
+    for (const item of items) {
+      const cartItem = cart.items.find(
+        (ci) => ci.gadget._id.toString() === item.gadgetId
+      );
+      if (!cartItem) continue;
 
-    // Notify manager
-    const managers = await User.find({ role: "manager" });
-    for (const manager of managers) {
-      await Notification.create({
-        user: manager._id,
-        message: `Surveyor ${req.user.name} submitted a request for approval.`,
+      // Fetch project and check if surveyor is assigned
+      const project = await Project.findOne({
+        _id: item.projectId,
+        assignedSurveyors: surveyorId,
+      });
+      if (!project) {
+        return res.status(403).json({
+          success: false,
+          message: `You are not assigned to project with ID ${item.projectId}`,
+        });
+      }
+
+      // Check stock availability
+      if (cartItem.quantity > cartItem.gadget.availableQuantity) {
+        return res.status(400).json({
+          success: false,
+          message: `Requested quantity for ${cartItem.gadget.name} exceeds available quantity (${cartItem.gadget.availableQuantity})`,
+        });
+      }
+
+      // Initialize request for this project
+      if (!requestsToCreate[item.projectId]) {
+        requestsToCreate[item.projectId] = {
+          surveyor: surveyorId,
+          project: project._id,
+          manager: project.assignedManager, // ✅ assign manager here
+          items: [],
+          status: "pending",
+        };
+      }
+
+      requestsToCreate[item.projectId].items.push({
+        gadget: cartItem.gadget._id,
+        quantity: cartItem.quantity,
       });
     }
 
-    res
-      .status(201)
-      .json({ success: true, message: "Request submitted", request });
+    // Save all requests
+    const createdRequests = [];
+    for (const reqData of Object.values(requestsToCreate)) {
+      const request = await Request.create(reqData);
+      createdRequests.push(request);
+
+      // Reduce gadget quantity temporarily
+      for (const item of reqData.items) {
+        await Gadget.findByIdAndUpdate(item.gadget, {
+          $inc: { availableQuantity: -item.quantity },
+        });
+      }
+
+      // Notify the assigned manager
+      const project = await Project.findById(reqData.project).populate(
+        "assignedManager"
+      );
+      if (project && project.assignedManager) {
+        await Notification.create({
+          user: project.assignedManager._id,
+          message: `Surveyor ${req.user.name} submitted a new gadget request for project "${project.name}".`,
+        });
+      } else {
+        console.warn(`No assigned manager found for project ${project?._id}`);
+      }
+    }
+
+    // Clear cart
+    cart.items = [];
+    await cart.save();
+
+    res.status(201).json({
+      success: true,
+      message: "Requests submitted successfully",
+      requests: createdRequests,
+    });
   } catch (err) {
     console.error("Error submitting request:", err);
     res.status(500).json({ success: false, message: "Server error" });
   }
 };
 
-//manager request handling..
-
+// 🟡 Manager handles (approve/reject)
 export const handleRequest = async (req, res) => {
   try {
     const { requestId } = req.params;
-    const { action, note } = req.body; // action = "approve" or "reject"
+    const { action, note } = req.body;
 
     const request = await Request.findById(requestId).populate(
-      "items.gadget surveyor"
+      "items.gadget surveyor project"
     );
     if (!request) {
       return res
@@ -75,57 +139,96 @@ export const handleRequest = async (req, res) => {
     if (action === "approve") {
       request.status = "approved";
 
-      // Update gadgets -> assign to surveyor
+      // Assign gadgets to surveyor
       for (const item of request.items) {
         await Gadget.findByIdAndUpdate(item.gadget._id, {
           assignedTo: request.surveyor._id,
         });
       }
 
-      // Notify surveyor
       await Notification.create({
         user: request.surveyor._id,
-        message: `Your request has been approved by the manager.`,
+        message: `Your request for project "${request.project.name}" has been approved by the manager.`,
       });
     } else if (action === "reject") {
       request.status = "rejected";
       request.managerNote = note || "Request rejected by manager.";
 
-      // Notify surveyor
+      // Restore quantities
+      for (const item of request.items) {
+        await Gadget.findByIdAndUpdate(item.gadget._id, {
+          $inc: { availableQuantity: item.quantity },
+        });
+      }
+
       await Notification.create({
         user: request.surveyor._id,
-        message: `Your request was rejected: ${request.managerNote}`,
+        message: `Your request for project "${request.project.name}" was rejected. Note: ${request.managerNote}`,
       });
     }
 
     await request.save();
 
-    res
-      .status(200)
-      .json({ success: true, message: `Request ${request.status}`, request });
+    res.status(200).json({
+      success: true,
+      message: `Request ${request.status}`,
+      request,
+    });
   } catch (err) {
     console.error("Error handling request:", err);
     res.status(500).json({ success: false, message: "Server error" });
   }
 };
 
-//getting requests to both the manager and the surveyor in the notification page
-
+// 🔵 Get requests (for notifications)
 export const getRequests = async (req, res) => {
   try {
     let requests;
 
     if (req.user.role === "manager") {
+      // Manager — group by project
       requests = await Request.find()
-        .populate("surveyor", "name email") // populate name & email only
-        .populate("items.gadget");
-    } else {
-      requests = await Request.find({ surveyor: req.user._id })
-        .populate("surveyor", "name email") // populate surveyor here too
-        .populate("items.gadget");
-    }
+        .populate("surveyor", "name email")
+        .populate("items.gadget", "name serialNumber")
+        .populate("project", "name");
 
-    res.status(200).json({ success: true, requests });
+      const grouped = {};
+      requests.forEach((reqItem) => {
+        if (!reqItem.project) return; // skip if project is missing
+
+        const projId = reqItem.project._id.toString();
+        if (!grouped[projId]) {
+          grouped[projId] = {
+            projectId: projId,
+            projectName: reqItem.project.name,
+            requests: [],
+          };
+        }
+
+        grouped[projId].requests.push({
+          requestId: reqItem._id,
+          surveyorName: reqItem.surveyor?.name || "Unknown",
+          items: reqItem.items.map((i) => ({
+            gadgetName: i.gadget?.name || "Unknown",
+            serialNumber: i.gadget?.serialNumber || "N/A",
+            quantity: i.quantity,
+          })),
+          status: reqItem.status,
+          managerNote: reqItem.managerNote || null,
+        });
+      });
+
+      return res
+        .status(200)
+        .json({ success: true, projects: Object.values(grouped) });
+    } else {
+      // Surveyor — show own requests
+      requests = await Request.find({ surveyor: req.user._id })
+        .populate("items.gadget", "name serialNumber")
+        .populate("project", "name");
+
+      return res.status(200).json({ success: true, requests });
+    }
   } catch (err) {
     console.error("Error fetching requests:", err);
     res.status(500).json({ success: false, message: "Server error" });

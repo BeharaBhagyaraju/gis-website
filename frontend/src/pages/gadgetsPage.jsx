@@ -5,6 +5,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { PlusCircle } from "lucide-react";
 import AddGadgetModal from "@/components/AddGadgetModal";
 import GadgetCard from "@/components/GadgetCard";
+import { useNavigate } from "react-router-dom";
 
 const GadgetsPage = () => {
   const [gadgets, setGadgets] = useState([]);

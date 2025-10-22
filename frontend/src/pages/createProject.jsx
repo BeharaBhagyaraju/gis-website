@@ -40,6 +40,7 @@ const CreateProject = () => {
     try {
       if (isManager) {
         await api.post("/projects/create", formData);
+        console.log("Project created successfully");
         navigate("/projects");
       }
     } catch (err) {

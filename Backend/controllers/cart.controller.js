@@ -1,30 +1,42 @@
 import { Cart } from "../models/cart.model.js";
+import { Gadget } from "../models/gadget.model.js";
 
-//  Add item to cart
+// Add item to cart
 export const addToCart = async (req, res) => {
   try {
     const surveyorId = req.user._id;
     const { gadgetId, quantity = 1 } = req.body;
 
-    let cart = await Cart.findOne({ surveyor: surveyorId });
-
-    if (!cart) {
-      cart = new Cart({ surveyor: surveyorId, items: [] });
+    const gadget = await Gadget.findById(gadgetId);
+    if (!gadget) {
+      return res.status(404).json({ success: false, message: "Gadget not found" });
     }
 
-    const existingItem = cart.items.find(item => item.gadget.toString() === gadgetId);
+    if (quantity > gadget.availableQuantity) {
+      return res.status(400).json({
+        success: false,
+        message: `Cannot add more than available quantity (${gadget.availableQuantity})`,
+      });
+    }
 
+    let cart = await Cart.findOne({ surveyor: surveyorId });
+    if (!cart) cart = new Cart({ surveyor: surveyorId, items: [] });
+
+    const existingItem = cart.items.find(item => item.gadget.toString() === gadgetId);
     if (existingItem) {
-      existingItem.quantity += quantity; // update quantity
+      if (existingItem.quantity + quantity > gadget.availableQuantity) {
+        return res.status(400).json({
+          success: false,
+          message: `Cannot add more than available quantity (${gadget.availableQuantity})`,
+        });
+      }
+      existingItem.quantity += quantity;
     } else {
       cart.items.push({ gadget: gadgetId, quantity });
     }
 
     await cart.save();
-
-    // populate before returning
     const populatedCart = await Cart.findById(cart._id).populate("items.gadget");
-
     res.status(200).json({ success: true, message: "Item added to cart", cart: populatedCart });
   } catch (err) {
     console.error("Error adding to cart:", err);

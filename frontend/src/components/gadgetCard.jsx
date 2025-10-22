@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { useNavigate } from "react-router-dom";
 
 const GadgetCard = ({ gadget, onDelete }) => {
   const [hovered, setHovered] = useState(false);
+  const navigate = useNavigate();
 
   return (
     <Card
@@ -24,8 +26,9 @@ const GadgetCard = ({ gadget, onDelete }) => {
       {hovered && (
         <div className="absolute inset-0 bg-black/60 flex justify-center items-center gap-3 rounded-md">
           <Button
+            
             variant="secondary"
-            onClick={() => alert("View details coming soon")}
+            onClick={() => navigate(`/gadgets/${gadget._id}`)}
           >
             View
           </Button>

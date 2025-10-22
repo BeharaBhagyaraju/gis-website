@@ -1,4 +1,4 @@
-import {Project} from "../models/project.model.js";
+import { Project } from "../models/project.model.js";
 import User from "../models/user.model.js";
 import { Gadget } from "../models/gadget.model.js";
 
@@ -32,45 +32,67 @@ export const createProject = async (req, res) => {
   }
 };
 
-// Assign surveyors to project
 export const assignSurveyorsToProject = async (req, res) => {
   try {
     const { projectId } = req.params;
-    const { surveyorIds } = req.body; // array of surveyor IDs
+    const { surveyorIds } = req.body; // Array of surveyor IDs
 
     const project = await Project.findById(projectId);
-    if (!project) return res.status(404).json({ message: "Project not found" });
-
-    // Only manager who created project can assign
-    if (project.assignedManager.toString() !== req.user._id.toString()) {
-      return res.status(403).json({ message: "Access denied" });
+    if (!project) {
+      return res
+        .status(404)
+        .json({ success: false, message: "Project not found" });
     }
 
-    // Add surveyors without duplicates
-    surveyorIds.forEach((id) => {
-      if (!project.assignedSurveyors.includes(id)) project.assignedSurveyors.push(id);
-    });
+    // ✅ Step 1: Merge old + new surveyors (avoid duplicates)
+    const updatedSurveyors = [
+      ...new Set([...project.assignedSurveyors.map(String), ...surveyorIds]),
+    ];
 
+    project.assignedSurveyors = updatedSurveyors;
     await project.save();
+
+    // ✅ Step 2: Remove this project from users who no longer have it
+    await User.updateMany(
+      { assignedProjects: projectId },
+      { $pull: { assignedProjects: projectId } }
+    );
+
+    // ✅ Step 3: Add this project to all assigned surveyors (avoid duplicates)
+    await User.updateMany(
+      { _id: { $in: updatedSurveyors } },
+      { $addToSet: { assignedProjects: projectId } }
+    );
+
+    // ✅ Step 4: Populate and return updated project
+    const updatedProject = await Project.findById(projectId).populate(
+      "assignedSurveyors",
+      "name email"
+    );
 
     res.status(200).json({
       success: true,
-      message: "Surveyors assigned successfully",
-      project,
+      message: "Surveyors assigned to project successfully",
+      project: updatedProject,
     });
-  } catch (err) {
-    console.error("Error assigning surveyors:", err);
-    res.status(500).json({ success: false, message: "Server error" });
+  } catch (error) {
+    console.error("Error assigning surveyors:", error);
+    res.status(500).json({
+      success: false,
+      message: "Server error while assigning surveyors",
+    });
   }
 };
-
 
 // Get all surveyors assigned to a project
 export const getProjectSurveyors = async (req, res) => {
   try {
     const { projectId } = req.params;
 
-    const project = await Project.findById(projectId).populate("assignedSurveyors", "-password");
+    const project = await Project.findById(projectId).populate(
+      "assignedSurveyors",
+      "-password"
+    );
     if (!project) return res.status(404).json({ message: "Project not found" });
 
     res.status(200).json({
@@ -83,25 +105,22 @@ export const getProjectSurveyors = async (req, res) => {
   }
 };
 
-
 export const getProjectsByManager = async (req, res) => {
   try {
-    const { managerId } = req.params; // or from req.user._id if you’re using JWT middleware
-
-    const projects = await Project.find({ assignedManager: managerId })
-      .populate("assignedSurveyors", "name email ") // populate surveyor names/emails
-      .sort({ createdAt: -1 });
+    const { managerId } = req.params;
+    const projects = await Project.find({ assignedManager: managerId });
 
     if (!projects || projects.length === 0) {
-      return res.status(404).json({
-        success: false,
+      // ✅ Return success true, but an empty array (not 404)
+      return res.status(200).json({
+        success: true,
+        projects: [],
         message: "No projects found for this manager",
       });
     }
 
     res.status(200).json({
       success: true,
-      count: projects.length,
       projects,
     });
   } catch (error) {
@@ -145,3 +164,39 @@ export const getProjectDetails = async (req, res) => {
   }
 };
 
+//getting the projects which are assigned to surveyor
+
+export const getAssignedProjects = async (req, res) => {
+  try {
+    const surveyorId = req.user._id;
+
+    // ✅ Step 1: Fetch surveyor details to get their assigned project IDs
+    const surveyor = await User.findById(surveyorId).populate({
+      path: "assignedProjects",
+      select: "name description startDate deadline assignedManager status",
+      populate: {
+        path: "assignedManager",
+        select: "name email",
+      },
+    });
+
+    if (!surveyor || surveyor.assignedProjects.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "No projects assigned to you yet.",
+      });
+    }
+
+    // ✅ Step 2: Return populated projects
+    res.status(200).json({
+      success: true,
+      projects: surveyor.assignedProjects,
+    });
+  } catch (err) {
+    console.error("Error fetching assigned projects:", err);
+    res.status(500).json({
+      success: false,
+      message: "Server error while fetching projects",
+    });
+  }
+};

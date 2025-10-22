@@ -36,8 +36,7 @@ function ManagerProjects() {
       </p>
     );
 
-  if (error)
-    return <p className="text-center mt-20 text-red-500">{error}</p>;
+  if (error) return <p className="text-center mt-20 text-red-500">{error}</p>;
 
   return (
     <div className="p-6 max-w-7xl mx-auto">
@@ -111,10 +110,10 @@ function ManagerProjects() {
             </Card>
           ))
         ) : (
-          <p className="text-center col-span-full text-gray-600 dark:text-gray-300">
-            No projects found
-          </p>
-        )}
+              <p className="text-center text-gray-600 dark:text-gray-300">
+                No projects found
+              </p>
+              )}
       </div>
     </div>
   );

@@ -16,6 +16,7 @@ import GadgetsPage from "./pages/gadgetsPage";
 import ProjectDetails from "./pages/projectDetails";
 import GadgetCard from "./components/gadgetCard";
 import AddGadgetModal from "./components/addGadgetModal";
+import GadgetDetailsPage from "./pages/gadgetDetailsPage";
 
 export default function App() {
   return (
@@ -37,6 +38,7 @@ export default function App() {
           <Route path = "/categories/add" element = {<AddCategory />} />
           <Route path = "/gadgets" element = {<GadgetsPage />} />
           <Route path = "/gadgets/add" element = {<AddGadgetModal />} />
+          <Route path="/gadgets/:id" element={<GadgetDetailsPage />} />
         </Routes>
       </Router>
     </ThemeProvider>
