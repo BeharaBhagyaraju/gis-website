@@ -17,9 +17,19 @@ const gadgetSchema = new mongoose.Schema(
 
     // Assignment info
     status: { type: String, enum: ["available", "assigned"], default: "available" },
-    assignedTo: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null }, // surveyor
-    assignedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null }, // manager
+    assignedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null }, // manager who last assigned
     dueDate: { type: Date, default: null }, // optional due date for returning gadgets
+
+    // Track multiple assignments per surveyor
+    assignedDetails: [
+      {
+        surveyor: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+        quantity: { type: Number, default: 1 },
+        assignedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+        assignedAt: { type: Date, default: Date.now },
+        dueDate: { type: Date, default: null },
+      },
+    ],
 
     // Optional description or extra info
     description: { type: String },

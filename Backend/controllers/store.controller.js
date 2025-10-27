@@ -1,6 +1,6 @@
 import { Category } from "../models/category.model.js";
 import { Gadget } from "../models/gadget.model.js";
-
+import User from "../models/user.model.js";
 //for getting all the items in the store
 export const getStore = async (req, res) => {
   try {
@@ -235,18 +235,31 @@ export const getGadgetById = async (req, res) => {
 };
 
 //this is for removing the gadget from the store
+
 export const removeGadget = async (req, res) => {
   try {
     const { gadgetId } = req.params;
-    // Remove gadget from Gadget collection
-    const gadget = await Gadget.findByIdAndDelete(gadgetId);
+
+    // Find the gadget first
+    const gadget = await Gadget.findById(gadgetId);
     if (!gadget) {
       return res
         .status(404)
         .json({ success: false, message: "Gadget not found" });
     }
 
-   
+    // Remove this gadget from all users' assignedGadgets arrays
+    for (const detail of gadget.assignedDetails) {
+      await User.updateMany(
+        { _id: detail.surveyor },
+        { $pull: { assignedGadgets: { gadget: gadget._id } } }
+      );
+    }
+
+    // Delete the gadget itself
+    await gadget.deleteOne();
+
+    // Remove the gadget from category subCategories if applicable
     await Category.updateOne(
       { "subCategories.gadgets": gadgetId },
       { $pull: { "subCategories.$.gadgets": gadgetId } }

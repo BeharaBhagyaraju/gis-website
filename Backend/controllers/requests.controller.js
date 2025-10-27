@@ -124,43 +124,83 @@ export const handleRequest = async (req, res) => {
     const request = await Request.findById(requestId).populate(
       "items.gadget surveyor project"
     );
+
     if (!request) {
-      return res
-        .status(404)
-        .json({ success: false, message: "Request not found" });
+      return res.status(404).json({ success: false, message: "Request not found" });
     }
 
     if (request.status !== "pending") {
-      return res
-        .status(400)
-        .json({ success: false, message: "Request already processed" });
+      return res.status(400).json({ success: false, message: "Request already processed" });
     }
 
     if (action === "approve") {
       request.status = "approved";
 
-      // Assign gadgets to surveyor
+      // ✅ Assign gadgets to surveyor and update Gadget + User
       for (const item of request.items) {
-        await Gadget.findByIdAndUpdate(item.gadget._id, {
-          assignedTo: request.surveyor._id,
-        });
+        const gadget = await Gadget.findById(item.gadget._id);
+        if (!gadget) continue;
+
+        // --- Update gadget’s assignedDetails ---
+        const existing = gadget.assignedDetails.find(
+          (a) => a.surveyor.toString() === request.surveyor._id.toString()
+        );
+
+        if (existing) {
+          existing.quantity += item.quantity;
+          existing.assignedBy = req.user._id;
+          existing.assignedAt = new Date();
+        } else {
+          gadget.assignedDetails.push({
+            surveyor: request.surveyor._id,
+            quantity: item.quantity,
+            assignedBy: req.user._id,
+            assignedAt: new Date(),
+          });
+        }
+
+        // --- Update gadget availability and status ---
+        gadget.availableQuantity -= item.quantity;
+        if (gadget.availableQuantity <= 0) {
+          gadget.status = "assigned";
+        }
+        await gadget.save();
+
+        // --- ✅ Update Surveyor (User) assignedGadgets array ---
+        await User.findByIdAndUpdate(
+          request.surveyor._id,
+          {
+            $push: {
+              assignedGadgets: {
+                gadget: gadget._id,
+                project: request.project._id,
+                quantity: item.quantity,
+              },
+            },
+          },
+          { new: true }
+        );
       }
 
+      // --- Notify surveyor ---
       await Notification.create({
         user: request.surveyor._id,
-        message: `Your request for project "${request.project.name}" has been approved by the manager.`,
+        message: `Your request for project "${request.project.name}" has been approved.`,
       });
-    } else if (action === "reject") {
+    }
+
+    else if (action === "reject") {
       request.status = "rejected";
       request.managerNote = note || "Request rejected by manager.";
 
-      // Restore quantities
+      // --- Restore quantities for rejection ---
       for (const item of request.items) {
         await Gadget.findByIdAndUpdate(item.gadget._id, {
           $inc: { availableQuantity: item.quantity },
         });
       }
 
+      // --- Notify surveyor ---
       await Notification.create({
         user: request.surveyor._id,
         message: `Your request for project "${request.project.name}" was rejected. Note: ${request.managerNote}`,
@@ -174,6 +214,7 @@ export const handleRequest = async (req, res) => {
       message: `Request ${request.status}`,
       request,
     });
+
   } catch (err) {
     console.error("Error handling request:", err);
     res.status(500).json({ success: false, message: "Server error" });
