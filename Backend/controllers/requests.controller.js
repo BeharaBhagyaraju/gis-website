@@ -6,7 +6,6 @@ import User from "../models/user.model.js";
 import { Project } from "../models/project.model.js";
 import dotenv from "dotenv";
 dotenv.config();
-
 // 🟢 Surveyor submits a request (with project selection)
 export const submitRequest = async (req, res) => {
   try {
@@ -61,7 +60,7 @@ export const submitRequest = async (req, res) => {
         requestsToCreate[item.projectId] = {
           surveyor: surveyorId,
           project: project._id,
-          manager: project.assignedManager, // ✅ assign manager here
+          manager: project.assignedManager,
           items: [],
           status: "pending",
         };
@@ -79,12 +78,7 @@ export const submitRequest = async (req, res) => {
       const request = await Request.create(reqData);
       createdRequests.push(request);
 
-      // Reduce gadget quantity temporarily
-      for (const item of reqData.items) {
-        await Gadget.findByIdAndUpdate(item.gadget, {
-          $inc: { availableQuantity: -item.quantity },
-        });
-      }
+      // ✅ Do NOT modify gadget quantity yet — wait for manager approval
 
       // Notify the assigned manager
       const project = await Project.findById(reqData.project).populate(
@@ -126,11 +120,15 @@ export const handleRequest = async (req, res) => {
     );
 
     if (!request) {
-      return res.status(404).json({ success: false, message: "Request not found" });
+      return res
+        .status(404)
+        .json({ success: false, message: "Request not found" });
     }
 
     if (request.status !== "pending") {
-      return res.status(400).json({ success: false, message: "Request already processed" });
+      return res
+        .status(400)
+        .json({ success: false, message: "Request already processed" });
     }
 
     if (action === "approve") {
@@ -159,7 +157,7 @@ export const handleRequest = async (req, res) => {
           });
         }
 
-        // --- Update gadget availability and status ---
+        // --- ✅ Update gadget availability (only here!) ---
         gadget.availableQuantity -= item.quantity;
         if (gadget.availableQuantity <= 0) {
           gadget.status = "assigned";
@@ -187,18 +185,11 @@ export const handleRequest = async (req, res) => {
         user: request.surveyor._id,
         message: `Your request for project "${request.project.name}" has been approved.`,
       });
-    }
-
-    else if (action === "reject") {
+    } else if (action === "reject") {
       request.status = "rejected";
       request.managerNote = note || "Request rejected by manager.";
 
-      // --- Restore quantities for rejection ---
-      for (const item of request.items) {
-        await Gadget.findByIdAndUpdate(item.gadget._id, {
-          $inc: { availableQuantity: item.quantity },
-        });
-      }
+      // ❌ Do NOT restore quantity since it was never reduced at submission time
 
       // --- Notify surveyor ---
       await Notification.create({
@@ -214,13 +205,14 @@ export const handleRequest = async (req, res) => {
       message: `Request ${request.status}`,
       request,
     });
-
   } catch (err) {
     console.error("Error handling request:", err);
     res.status(500).json({ success: false, message: "Server error" });
   }
 };
 
+// 🔵 Get requests (for notifications)
+// 🔵 Get requests (for notifications)
 // 🔵 Get requests (for notifications)
 export const getRequests = async (req, res) => {
   try {
@@ -230,18 +222,24 @@ export const getRequests = async (req, res) => {
       // Manager — group by project
       requests = await Request.find()
         .populate("surveyor", "name email")
-        .populate("items.gadget", "name serialNumber")
-        .populate("project", "name");
+        .populate({
+          path: "items.gadget",
+          select: "name serialNumber availableQuantity",
+        })
+        // populate project with name + approval/status so frontend can show persisted state
+        .populate("project", "name approvalStatus status");
 
       const grouped = {};
       requests.forEach((reqItem) => {
-        if (!reqItem.project) return; // skip if project is missing
+        if (!reqItem.project) return;
 
         const projId = reqItem.project._id.toString();
         if (!grouped[projId]) {
           grouped[projId] = {
             projectId: projId,
             projectName: reqItem.project.name,
+            approvalStatus: reqItem.project.approvalStatus || "pending",
+            status: reqItem.project.status || "not_started",
             requests: [],
           };
         }
@@ -256,19 +254,38 @@ export const getRequests = async (req, res) => {
           })),
           status: reqItem.status,
           managerNote: reqItem.managerNote || null,
+          createdAt: reqItem.createdAt,
         });
       });
 
-      return res
-        .status(200)
-        .json({ success: true, projects: Object.values(grouped) });
+      return res.status(200).json({ success: true, projects: Object.values(grouped) });
     } else {
       // Surveyor — show own requests
       requests = await Request.find({ surveyor: req.user._id })
-        .populate("items.gadget", "name serialNumber")
-        .populate("project", "name");
+        .populate({
+          path: "items.gadget",
+          select: "name serialNumber availableQuantity",
+        })
+        .populate("project", "name assignedManager")
+        .populate("manager", "name email");
 
-      return res.status(200).json({ success: true, requests });
+      const formatted = requests.map((reqItem) => ({
+        _id: reqItem._id,
+        managerName:
+          reqItem.project?.assignedManager?.name ||
+          reqItem.manager?.name ||
+          "Unknown",
+        items: reqItem.items.map((i) => ({
+          gadgetName: i.gadget?.name || "Unknown",
+          quantity: i.quantity,
+        })),
+        projectName: reqItem.project?.name || "Unknown Project",
+        status: reqItem.status,
+        managerNote: reqItem.managerNote || null,
+        createdAt: reqItem.createdAt,
+      }));
+
+      return res.status(200).json({ success: true, requests: formatted });
     }
   } catch (err) {
     console.error("Error fetching requests:", err);

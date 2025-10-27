@@ -6,7 +6,10 @@ import {
     getProjectSurveyors ,
     getProjectsByManager ,
     getProjectDetails,
-    getAssignedProjects
+    getAssignedProjects ,
+    approveProject,
+    markPendingProject,
+    rejectProject
 } from '../controllers/project.controller.js';
 
 const router = express.Router();
@@ -17,6 +20,9 @@ router.get('/:projectId/surveyors', protect, getProjectSurveyors);
 router.get("/myprojects", protect,iseveryone, getAssignedProjects); 
 router.get("/:managerId/projects", protect, isManager, getProjectsByManager);
 router.get("/:projectId", protect,isManager, getProjectDetails);
+router.put("/:projectId/approve", protect, isManager, approveProject);
+router.put("/:projectId/pending", protect, isManager, markPendingProject);
+router.put("/:projectId/reject", protect, isManager, rejectProject);
 
 
 export default router;

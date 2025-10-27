@@ -43,6 +43,11 @@ const projectSchema = new mongoose.Schema(
       enum: ["not_started", "in_progress", "completed", "on_hold"],
       default: "not_started",
     },
+    approvalStatus: {
+      type: String,
+      enum: ["pending", "approved", "rejected"],
+      default: "pending",
+    },
 
     totalGadgets: {
       type: Number,

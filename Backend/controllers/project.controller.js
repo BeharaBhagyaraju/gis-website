@@ -1,13 +1,13 @@
 import { Project } from "../models/project.model.js";
 import User from "../models/user.model.js";
+import { Notification } from "../models/notifications.model.js";
 import { Gadget } from "../models/gadget.model.js";
-
+import { Request } from "../models/cartRequest.model.js";
 // Manager creates a project
 export const createProject = async (req, res) => {
   try {
     console.log("Request body:", req.body);
     const { name, startDate, deadline } = req.body;
-    // Only managers can create projects
     if (req.user.role !== "manager") {
       return res.status(403).json({ message: "Access denied" });
     }
@@ -18,7 +18,7 @@ export const createProject = async (req, res) => {
       deadline,
       description: req.body.description || "",
       assignedManager: req.user._id,
-      assignedSurveyors: [], // initially empty
+      assignedSurveyors: [],
     });
 
     res.status(201).json({
@@ -137,11 +137,9 @@ export const getProjectsByManager = async (req, res) => {
 export const getProjectDetails = async (req, res) => {
   try {
     const { projectId } = req.params;
-
-    // Use correct model name (Project) and optionally populate surveyors and gadgets
     const project = await Project.findById(projectId)
-      .populate("assignedSurveyors", "-password") // surveyors details without password
-      .populate("assignedGadgets.gadget"); // populate gadget info
+      .populate("assignedSurveyors", "-password")
+      .populate("assignedGadgets.gadget");
 
     if (!project) {
       return res.status(404).json({
@@ -198,5 +196,149 @@ export const getAssignedProjects = async (req, res) => {
       success: false,
       message: "Server error while fetching projects",
     });
+  }
+};
+
+
+// controllers/project.controller.js
+
+export const approveProject = async (req, res) => {
+  try {
+    const { projectId } = req.params;
+
+    const project = await Project.findById(projectId).populate(
+      "assignedGadgets.gadget assignedManager"
+    );
+    if (!project)
+      return res.status(404).json({ success: false, message: "Project not found" });
+
+    // Ensure only the correct manager can approve
+    if (
+      req.user.role !== "manager" ||
+      project.assignedManager._id.toString() !== req.user._id.toString()
+    ) {
+      return res.status(403).json({ success: false, message: "Access denied" });
+    }
+
+    // ✅ FIX: Import Request properly
+    const approvedRequests = await Request.find({
+      project: projectId,
+      status: "approved",
+    }).populate("surveyor items.gadget");
+
+    // ✅ FIX: Handle null surveyors safely
+    for (const reqItem of approvedRequests) {
+      if (!reqItem?.surveyor) continue; // skip if surveyor missing
+
+      for (const it of reqItem.items || []) {
+        if (!it?.gadget) continue;
+
+        const gadgetId = it.gadget._id
+          ? it.gadget._id.toString()
+          : it.gadget.toString();
+
+        const assignedToId = reqItem.surveyor._id.toString();
+        const qty = Number(it.quantity) || 0;
+
+        if (!gadgetId || !assignedToId || qty <= 0) continue;
+
+        // Check if already assigned
+        const existingIdx = project.assignedGadgets.findIndex(
+          (ag) =>
+            ag.gadget?.toString() === gadgetId &&
+            ag.assignedTo?.toString() === assignedToId
+        );
+
+        if (existingIdx >= 0) {
+          project.assignedGadgets[existingIdx].quantity += qty;
+        } else {
+          project.assignedGadgets.push({
+            gadget: gadgetId,
+            quantity: qty,
+            assignedTo: assignedToId,
+          });
+        }
+
+        project.totalGadgets = (project.totalGadgets || 0) + qty;
+      }
+    }
+
+    project.approvalStatus = "approved";
+    project.status = "in_progress";
+    project.remarks = "Approved by manager and gadgets assigned.";
+    await project.save();
+
+    // ✅ FIX: Create individual notifications per surveyor
+    for (const surveyorId of project.assignedSurveyors || []) {
+      await Notification.create({
+        user: surveyorId,
+        message: `Project "${project.name}" has been approved and gadgets assigned.`,
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Project approved successfully",
+      project,
+    });
+  } catch (error) {
+    console.error("Error approving project:", error);
+    return res.status(500).json({ success: false, message: "Server error" });
+  }
+};
+
+
+export const markPendingProject = async (req, res) => {
+  try {
+    const { projectId } = req.params;
+
+    const project = await Project.findById(projectId).populate("assignedManager");
+    if (!project) return res.status(404).json({ success: false, message: "Project not found" });
+
+    if (req.user.role !== "manager" || project.assignedManager._id.toString() !== req.user._id.toString()) {
+      return res.status(403).json({ success: false, message: "Access denied" });
+    }
+
+    project.approvalStatus = "pending";
+    project.status = "not_started";
+    project.remarks = "Project approval marked as pending by manager.";
+    await project.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "Project marked pending successfully",
+      project,
+    });
+  } catch (error) {
+    console.error("Error marking pending project:", error);
+    return res.status(500).json({ success: false, message: "Server error" });
+  }
+};
+
+export const rejectProject = async (req, res) => {
+  try {
+    const { projectId } = req.params;
+    const { reason } = req.body;
+
+    const project = await Project.findById(projectId).populate("assignedManager");
+    if (!project) return res.status(404).json({ success: false, message: "Project not found" });
+
+    if (req.user.role !== "manager" || project.assignedManager._id.toString() !== req.user._id.toString()) {
+      return res.status(403).json({ success: false, message: "Access denied" });
+    }
+
+    project.approvalStatus = "rejected";
+    project.status = "on_hold";
+    project.remarks = reason || "Project rejected by manager.";
+    await project.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "Project rejected successfully",
+      project,
+    });
+  } catch (error) {
+    console.error("Error rejecting project:", error);
+    return res.status(500).json({ success: false, message: "Server error" });
   }
 };
