@@ -8,6 +8,7 @@ import {
     getProjectDetails,
     getAssignedProjects ,
     approveProject,
+    resumeProject,
     markPendingProject,
     rejectProject
 } from '../controllers/project.controller.js';
@@ -22,6 +23,7 @@ router.get("/:managerId/projects", protect, isManager, getProjectsByManager);
 router.get("/:projectId", protect,isManager, getProjectDetails);
 router.put("/:projectId/approve", protect, isManager, approveProject);
 router.put("/:projectId/pending", protect, isManager, markPendingProject);
+router.put("/:projectId/resume", protect, isManager, resumeProject);
 router.put("/:projectId/reject", protect, isManager, rejectProject);
 
 

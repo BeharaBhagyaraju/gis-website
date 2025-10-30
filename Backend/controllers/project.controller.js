@@ -3,11 +3,12 @@ import User from "../models/user.model.js";
 import { Notification } from "../models/notifications.model.js";
 import { Gadget } from "../models/gadget.model.js";
 import { Request } from "../models/cartRequest.model.js";
+import mongoose from "mongoose";
 // Manager creates a project
 export const createProject = async (req, res) => {
   try {
-    console.log("Request body:", req.body);
-    const { name, startDate, deadline } = req.body;
+    const { name, startDate, deadline, description } = req.body;
+
     if (req.user.role !== "manager") {
       return res.status(403).json({ message: "Access denied" });
     }
@@ -16,9 +17,12 @@ export const createProject = async (req, res) => {
       name,
       startDate,
       deadline,
-      description: req.body.description || "",
+      description: description || "",
       assignedManager: req.user._id,
       assignedSurveyors: [],
+      status: "not_started",          // ✅ Default project status
+      approvalStatus: "pending",  // ✅ Default approval status
+      remarks: "Project created and awaiting approval."
     });
 
     res.status(201).json({
@@ -199,121 +203,137 @@ export const getAssignedProjects = async (req, res) => {
   }
 };
 
-
-// controllers/project.controller.js
-
 export const approveProject = async (req, res) => {
   try {
     const { projectId } = req.params;
 
-    const project = await Project.findById(projectId).populate(
-      "assignedGadgets.gadget assignedManager"
-    );
-    if (!project)
+    const project = await Project.findById(projectId)
+      .populate("assignedSurveyors", "name email")
+      .populate("assignedGadgets.gadget", "name");
+
+    if (!project) {
       return res.status(404).json({ success: false, message: "Project not found" });
-
-    // Ensure only the correct manager can approve
-    if (
-      req.user.role !== "manager" ||
-      project.assignedManager._id.toString() !== req.user._id.toString()
-    ) {
-      return res.status(403).json({ success: false, message: "Access denied" });
     }
 
-    // ✅ FIX: Import Request properly
-    const approvedRequests = await Request.find({
-      project: projectId,
-      status: "approved",
-    }).populate("surveyor items.gadget");
-
-    // ✅ FIX: Handle null surveyors safely
-    for (const reqItem of approvedRequests) {
-      if (!reqItem?.surveyor) continue; // skip if surveyor missing
-
-      for (const it of reqItem.items || []) {
-        if (!it?.gadget) continue;
-
-        const gadgetId = it.gadget._id
-          ? it.gadget._id.toString()
-          : it.gadget.toString();
-
-        const assignedToId = reqItem.surveyor._id.toString();
-        const qty = Number(it.quantity) || 0;
-
-        if (!gadgetId || !assignedToId || qty <= 0) continue;
-
-        // Check if already assigned
-        const existingIdx = project.assignedGadgets.findIndex(
-          (ag) =>
-            ag.gadget?.toString() === gadgetId &&
-            ag.assignedTo?.toString() === assignedToId
-        );
-
-        if (existingIdx >= 0) {
-          project.assignedGadgets[existingIdx].quantity += qty;
-        } else {
-          project.assignedGadgets.push({
-            gadget: gadgetId,
-            quantity: qty,
-            assignedTo: assignedToId,
-          });
-        }
-
-        project.totalGadgets = (project.totalGadgets || 0) + qty;
-      }
+    // If already approved or in progress, just return
+    if (["approved", "in_progress"].includes(project.status)) {
+      return res.status(200).json({
+        success: true,
+        message: "Project already approved or active",
+        project,
+      });
     }
 
-    project.approvalStatus = "approved";
+    // ✅ Only change project status — do NOT reassign gadgets
     project.status = "in_progress";
-    project.remarks = "Approved by manager and gadgets assigned.";
+    project.approvalStatus = "approved";
+    project.remarks = "Project approved and started.";
+    project.totalGadgets = project.assignedGadgets.length;
     await project.save();
 
-    // ✅ FIX: Create individual notifications per surveyor
-    for (const surveyorId of project.assignedSurveyors || []) {
+    // 📨 Notify all surveyors
+    for (const surveyor of project.assignedSurveyors) {
       await Notification.create({
-        user: surveyorId,
-        message: `Project "${project.name}" has been approved and gadgets assigned.`,
+        user: surveyor._id,
+        message: `Project "${project.name}" has been approved and started.`,
       });
     }
 
     return res.status(200).json({
       success: true,
-      message: "Project approved successfully",
+      message: "Project approved successfully.",
       project,
     });
   } catch (error) {
     console.error("Error approving project:", error);
-    return res.status(500).json({ success: false, message: "Server error" });
+    res.status(500).json({ success: false, message: "Server error" });
   }
 };
+
 
 
 export const markPendingProject = async (req, res) => {
   try {
     const { projectId } = req.params;
 
-    const project = await Project.findById(projectId).populate("assignedManager");
-    if (!project) return res.status(404).json({ success: false, message: "Project not found" });
-
-    if (req.user.role !== "manager" || project.assignedManager._id.toString() !== req.user._id.toString()) {
-      return res.status(403).json({ success: false, message: "Access denied" });
+    const project = await Project.findById(projectId);
+    if (!project) {
+      return res.status(404).json({ success: false, message: "Project not found" });
     }
 
-    project.approvalStatus = "pending";
-    project.status = "not_started";
-    project.remarks = "Project approval marked as pending by manager.";
+    if (project.status === "on_hold") {
+      return res.status(400).json({
+        success: false,
+        message: "Project is already on hold.",
+      });
+    }
+
+    project.status = "on_hold";
+    project.approvalStatus = "on_hold";
+    project.remarks = "Project put on hold by manager.";
     await project.save();
 
-    return res.status(200).json({
+    // 📨 Notify assigned surveyors
+    for (const surveyorId of project.assignedSurveyors) {
+      await Notification.create({
+        user: surveyorId,
+        message: `Project "${project.name}" has been put on hold.`,
+      });
+    }
+
+    res.status(200).json({
       success: true,
-      message: "Project marked pending successfully",
+      message: "Project put on hold successfully.",
       project,
     });
   } catch (error) {
-    console.error("Error marking pending project:", error);
-    return res.status(500).json({ success: false, message: "Server error" });
+    console.error("Error holding project:", error);
+    res.status(500).json({ success: false, message: "Server error" });
   }
 };
+
+
+// ✅ Resume Project
+export const resumeProject = async (req, res) => {
+  try {
+    const { projectId } = req.params;
+
+    const project = await Project.findById(projectId);
+    if (!project) {
+      return res.status(404).json({ success: false, message: "Project not found" });
+    }
+
+    if (project.status !== "on_hold") {
+      return res.status(400).json({
+        success: false,
+        message: "Project is not on hold.",
+      });
+    }
+
+    project.status = "in_progress";
+    project.approvalStatus = "approved";
+    project.remarks = "Project resumed by manager.";
+    await project.save();
+
+    // 📨 Notify assigned surveyors
+    for (const surveyorId of project.assignedSurveyors) {
+      await Notification.create({
+        user: surveyorId,
+        message: `Project "${project.name}" has been resumed.`,
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      message: "Project resumed successfully.",
+      project,
+    });
+  } catch (error) {
+    console.error("Error resuming project:", error);
+    res.status(500).json({ success: false, message: "Server error" });
+  }
+};
+
 
 export const rejectProject = async (req, res) => {
   try {
@@ -321,10 +341,11 @@ export const rejectProject = async (req, res) => {
     const { reason } = req.body;
 
     const project = await Project.findById(projectId).populate("assignedManager");
-    if (!project) return res.status(404).json({ success: false, message: "Project not found" });
+    if (!project) return res.status(404).json({ message: "Project not found" });
 
-    if (req.user.role !== "manager" || project.assignedManager._id.toString() !== req.user._id.toString()) {
-      return res.status(403).json({ success: false, message: "Access denied" });
+    if (req.user.role !== "manager" ||
+      project.assignedManager._id.toString() !== req.user._id.toString()) {
+      return res.status(403).json({ message: "Access denied" });
     }
 
     project.approvalStatus = "rejected";
@@ -332,13 +353,13 @@ export const rejectProject = async (req, res) => {
     project.remarks = reason || "Project rejected by manager.";
     await project.save();
 
-    return res.status(200).json({
+    res.status(200).json({
       success: true,
       message: "Project rejected successfully",
       project,
     });
   } catch (error) {
     console.error("Error rejecting project:", error);
-    return res.status(500).json({ success: false, message: "Server error" });
+    res.status(500).json({ message: "Server error" });
   }
 };

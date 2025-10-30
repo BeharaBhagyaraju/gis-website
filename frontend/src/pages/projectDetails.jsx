@@ -1,7 +1,12 @@
 import { useEffect, useState } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams } from "react-router-dom";
 import api from "../api/axios";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
@@ -16,24 +21,25 @@ export default function ProjectDetailsPage() {
   const [showAddSurveyor, setShowAddSurveyor] = useState(false);
   const [availableSurveyors, setAvailableSurveyors] = useState([]);
   const [selectedSurveyors, setSelectedSurveyors] = useState([]);
-  const navigate = useNavigate();
+  const [processing, setProcessing] = useState(false);
 
   // Fetch project details
-  useEffect(() => {
-    const fetchProject = async () => {
-      try {
+  const fetchProject = async () => {
+    try {
       const res = await api.get(`/projects/${projectId}`);
-        setProject(res.data.project);
-      } catch (err) {
-        console.error(err);
-      } finally {
-        setLoading(false);
-      }
-    };
+      setProject(res.data.project);
+    } catch (err) {
+      console.error("Error fetching project:", err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
     fetchProject();
   }, [projectId]);
 
-  // Fetch available surveyors (not already assigned)
+  // Fetch available surveyors
   const fetchAvailableSurveyors = async () => {
     try {
       const res = await api.get("/users/surveyors");
@@ -69,16 +75,50 @@ export default function ProjectDetailsPage() {
       toast.success("Surveyors added successfully!");
       setSelectedSurveyors([]);
       setShowAddSurveyor(false);
-      // Refresh project data
-      const updated = await api.get(`/projects/${projectId}`);
-      setProject(updated.data.project);
+      await fetchProject();
     } catch (err) {
       toast.error(err.response?.data?.message || "Failed to add surveyors.");
     }
   };
 
+  // 🔹 Approve Project
+  const handleApproveProject = async () => {
+    try {
+ 
+    if (!project.assignedGadgets || project.assignedGadgets.length === 0) {
+      toast.error("Assign gadgets to surveyors before approving the project.");
+      return;
+    }
+      setProcessing(true);
+      const res = await api.put(`/projects/${projectId}/approve`);
+      toast.success(res.data.message);
+      await fetchProject();
+    } catch (err) {
+      console.error(err);
+      toast.error(err.response?.data?.message || "Approval failed");
+    } finally {
+      setProcessing(false);
+    }
+  };
+
+  // 🔹 Resume Project
+  const handleResumeProject = async () => {
+    try {
+      setProcessing(true);
+      const res = await api.put(`/projects/${projectId}/resume`);
+      toast.success(res.data.message);
+      await fetchProject();
+    } catch (err) {
+      console.error(err);
+      toast.error(err.response?.data?.message || "Failed to resume project");
+    } finally {
+      setProcessing(false);
+    }
+  };
+
   if (loading)
     return <p className="text-center mt-20 text-gray-600 dark:text-gray-300">Loading...</p>;
+
   if (!project)
     return <p className="text-center mt-20 text-gray-600 dark:text-gray-300">Project not found</p>;
 
@@ -88,44 +128,81 @@ export default function ProjectDetailsPage() {
     <div className="p-4 md:p-6 max-w-7xl mx-auto space-y-8">
       {/* Project Details */}
       <Card className="shadow-lg border-gray-200 dark:border-gray-700">
-        <CardHeader>
-          <CardTitle className="text-3xl font-bold text-gray-800 dark:text-white">
-            {project.name}
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <p className="text-gray-700 dark:text-gray-300 text-lg">
-            {project.description || "No description provided."}
-          </p>
-          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
-            <div>
-              <p className="text-gray-500 dark:text-gray-400">
-                <span className="font-semibold">Start Date:</span>{" "}
-                {new Date(project.startDate).toLocaleDateString()}
-              </p>
-              <p className="text-gray-500 dark:text-gray-400">
-                <span className="font-semibold">Deadline:</span>{" "}
-                {new Date(project.deadline).toLocaleDateString()}
-              </p>
-            </div>
+        <CardHeader className="flex flex-col sm:flex-row justify-between items-start sm:items-center">
+          <div>
+            <CardTitle className="text-3xl font-bold text-gray-800 dark:text-white">
+              {project.name}
+            </CardTitle>
+            <p className="text-gray-500 dark:text-gray-400 mt-1">
+              {project.description || "No description provided."}
+            </p>
+          </div>
+
+          <div className="flex flex-col sm:flex-row items-center gap-2 mt-4 sm:mt-0">
             <Badge
               className={
                 project.status === "completed"
                   ? "bg-green-600"
-                  : project.status === "in_progress"
+                  : project.status === "approved"
                   ? "bg-blue-600"
-                  : project.status === "on_hold"
+                  : project.status === "stopped"
                   ? "bg-yellow-600"
                   : "bg-gray-500"
               }
             >
               {project.status?.replace("_", " ") || "Pending"}
             </Badge>
+            <Badge
+              className={
+                project.approvalStatus === "approved"
+                  ? "bg-green-500"
+                  : project.approvalStatus === "rejected"
+                  ? "bg-red-500"
+                  : "bg-yellow-500"
+              }
+            >
+              {project.approvalStatus?.toUpperCase()}
+            </Badge>
           </div>
+        </CardHeader>
+
+        <CardContent className="space-y-3">
+          <p className="text-gray-500 dark:text-gray-400">
+            <span className="font-semibold">Start Date:</span>{" "}
+            {new Date(project.startDate).toLocaleDateString()}
+          </p>
+          <p className="text-gray-500 dark:text-gray-400">
+            <span className="font-semibold">Deadline:</span>{" "}
+            {new Date(project.deadline).toLocaleDateString()}
+          </p>
+          <p className="text-gray-600 dark:text-gray-300">
+            <span className="font-semibold">Remarks:</span>{" "}
+            {project.remarks || "No remarks yet."}
+          </p>
+
+          {/* Approve or Resume Buttons */}
+            
+          {project.approvalStatus === "pending" ? (
+            <Button
+              onClick={handleApproveProject}
+              disabled={processing}
+              className="mt-4 bg-green-600 hover:bg-green-700"
+            >
+              {processing ? "Approving..." : "Approve Project"}
+            </Button>
+          ) : project.status === "stopped" ? (
+            <Button
+              onClick={handleResumeProject}
+              disabled={processing}
+              className="mt-4 bg-blue-600 hover:bg-blue-700"
+            >
+              {processing ? "Resuming..." : "Resume Project"}
+            </Button>
+          ) : null}
         </CardContent>
       </Card>
 
-      {/* Surveyors List */}
+      {/* Assigned Engineers */}
       <div>
         <h2 className="text-2xl font-semibold text-gray-800 dark:text-white mb-6 text-center">
           Assigned Engineers
@@ -151,9 +228,6 @@ export default function ProjectDetailsPage() {
                     </p>
                   </div>
                 </div>
-                <span className="text-sm text-gray-500 dark:text-gray-400">
-                  Username: {surveyor.username}
-                </span>
               </div>
             ))
           ) : (
@@ -163,7 +237,7 @@ export default function ProjectDetailsPage() {
           )}
         </div>
 
-        {/* Add Engineer Button */}
+        {/* Add Surveyor Section */}
         <div className="flex justify-center mt-10">
           <Button
             onClick={handleToggleAddSurveyor}
@@ -173,7 +247,6 @@ export default function ProjectDetailsPage() {
           </Button>
         </div>
 
-        {/* Accordion Section */}
         <AnimatePresence>
           {showAddSurveyor && (
             <motion.div
@@ -237,6 +310,28 @@ export default function ProjectDetailsPage() {
           )}
         </AnimatePresence>
       </div>
+
+      {/* Assigned Gadgets Section */}
+      {project.assignedGadgets?.length > 0 && (
+        <Card className="mt-10 shadow-lg border-gray-200 dark:border-gray-700">
+          <CardHeader>
+            <CardTitle className="text-2xl font-semibold text-gray-800 dark:text-white">
+              Assigned Gadgets
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {project.assignedGadgets.map((g, idx) => (
+              <div
+                key={idx}
+                className="flex justify-between border-b pb-2 text-gray-700 dark:text-gray-300"
+              >
+                <span>{g.gadget?.name || "Unknown Gadget"}</span>
+                <span>Qty: {g.quantity}</span>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }

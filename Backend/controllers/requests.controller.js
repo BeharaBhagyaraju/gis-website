@@ -115,31 +115,32 @@ export const handleRequest = async (req, res) => {
     const { requestId } = req.params;
     const { action, note } = req.body;
 
-    const request = await Request.findById(requestId).populate(
-      "items.gadget surveyor project"
-    );
+    const request = await Request.findById(requestId)
+      .populate("items.gadget surveyor project");
 
     if (!request) {
-      return res
-        .status(404)
-        .json({ success: false, message: "Request not found" });
+      return res.status(404).json({
+        success: false,
+        message: "Request not found",
+      });
     }
 
     if (request.status !== "pending") {
-      return res
-        .status(400)
-        .json({ success: false, message: "Request already processed" });
+      return res.status(400).json({
+        success: false,
+        message: "Request already processed",
+      });
     }
 
     if (action === "approve") {
       request.status = "approved";
 
-      // ✅ Assign gadgets to surveyor and update Gadget + User
+      // ✅ Assign gadgets to surveyor AND project
       for (const item of request.items) {
         const gadget = await Gadget.findById(item.gadget._id);
         if (!gadget) continue;
 
-        // --- Update gadget’s assignedDetails ---
+        // ---- Update gadget’s assignedDetails ----
         const existing = gadget.assignedDetails.find(
           (a) => a.surveyor.toString() === request.surveyor._id.toString()
         );
@@ -157,14 +158,12 @@ export const handleRequest = async (req, res) => {
           });
         }
 
-        // --- ✅ Update gadget availability (only here!) ---
+        // ---- Update gadget availability ----
         gadget.availableQuantity -= item.quantity;
-        if (gadget.availableQuantity <= 0) {
-          gadget.status = "assigned";
-        }
+        if (gadget.availableQuantity <= 0) gadget.status = "assigned";
         await gadget.save();
 
-        // --- ✅ Update Surveyor (User) assignedGadgets array ---
+        // ---- Update surveyor’s assignedGadgets ----
         await User.findByIdAndUpdate(
           request.surveyor._id,
           {
@@ -178,20 +177,41 @@ export const handleRequest = async (req, res) => {
           },
           { new: true }
         );
+
+        // ---- ✅ Update project’s assignedGadgets ----
+        await Project.findByIdAndUpdate(
+          request.project._id,
+          {
+            $push: {
+              assignedGadgets: {
+                gadget: gadget._id,
+                surveyor: request.surveyor._id,
+                quantity: item.quantity,
+              },
+            },
+          },
+          { new: true }
+        );
       }
 
-      // --- Notify surveyor ---
+      // ✅ Notify surveyor
       await Notification.create({
         user: request.surveyor._id,
-        message: `Your request for project "${request.project.name}" has been approved.`,
+        message: `Your gadget request for project "${request.project.name}" has been approved.`,
       });
+
+      // ✅ Also notify the project manager about the update
+      if (request.project.assignedManager) {
+        await Notification.create({
+          user: request.project.assignedManager,
+          message: `Surveyor ${request.surveyor.name} was assigned gadgets for project "${request.project.name}".`,
+        });
+      }
     } else if (action === "reject") {
       request.status = "rejected";
       request.managerNote = note || "Request rejected by manager.";
 
-      // ❌ Do NOT restore quantity since it was never reduced at submission time
-
-      // --- Notify surveyor ---
+      // ✅ Notify surveyor
       await Notification.create({
         user: request.surveyor._id,
         message: `Your request for project "${request.project.name}" was rejected. Note: ${request.managerNote}`,
@@ -207,13 +227,16 @@ export const handleRequest = async (req, res) => {
     });
   } catch (err) {
     console.error("Error handling request:", err);
-    res.status(500).json({ success: false, message: "Server error" });
+    res.status(500).json({
+      success: false,
+      message: "Server error",
+    });
   }
 };
 
+
 // 🔵 Get requests (for notifications)
-// 🔵 Get requests (for notifications)
-// 🔵 Get requests (for notifications)
+
 export const getRequests = async (req, res) => {
   try {
     let requests;

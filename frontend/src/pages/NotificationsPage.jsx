@@ -63,31 +63,30 @@ function NotificationsPage() {
     }
   };
 
-const handleProjectAction = async (projectId, action) => {
-  try {
-    setProcessingRequestId(projectId);
+  // ✅ Handle project actions (approve, pending, resume)
+  const handleProjectAction = async (projectId, action) => {
+    try {
+      setProcessingRequestId(projectId);
 
-    let endpoint = "";
-    if (action === "approve") endpoint = `/projects/${projectId}/approve`;
-    else if (action === "pending") endpoint = `/projects/${projectId}/pending`;
-    else if (action === "reject") endpoint = `/projects/${projectId}/reject`;
+      let endpoint = "";
+      if (action === "approve") endpoint = `/projects/${projectId}/approve`;
+      else if (action === "pending") endpoint = `/projects/${projectId}/pending`;
+      else if (action === "resume") endpoint = `/projects/${projectId}/resume`;
 
-    const res = await api.put(endpoint);
+      const res = await api.put(endpoint);
 
-    if (res.data.success) {
-      toast.success(`Project ${action}ed successfully`);
-      await fetchRequests(); // ✅ Re-fetch all projects
-    } else {
-      toast.error(res.data.message || "Something went wrong");
+      if (res.data.success) {
+        toast.success(`Project ${action}d successfully`);
+        await fetchRequests();
+      } else {
+        toast.error(res.data.message || "Something went wrong");
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || `Failed to ${action} project`);
+    } finally {
+      setProcessingRequestId(null);
     }
-  } catch (err) {
-    toast.error(err.response?.data?.message || `Failed to ${action} project`);
-  } finally {
-    setProcessingRequestId(null);
-  }
-};
-
-
+  };
 
   if (loading) return <p className="text-center mt-20">Loading requests...</p>;
   if (requests.length === 0)
@@ -115,12 +114,12 @@ const handleProjectAction = async (projectId, action) => {
                   className={`text-sm mt-1 ${
                     project.approvalStatus === "approved"
                       ? "text-green-600"
-                      : project.approvalStatus === "pending"
+                      : project.approvalStatus === "on_hold"
                       ? "text-yellow-600"
-                      : "text-red-600"
+                      : "text-gray-600"
                   }`}
                 >
-                  Status: {project.approvalStatus}
+                  Status: {project.approvalStatus || "pending"}
                 </p>
               </div>
               <button className="text-sm text-blue-500">
@@ -142,25 +141,49 @@ const handleProjectAction = async (projectId, action) => {
                   ))}
                 </div>
 
+                {/* ✅ Project Action Buttons */}
                 <div className="flex gap-2 mt-4">
-                  <button
-                    disabled={processingRequestId === project.projectId}
-                    className="flex-1 bg-green-600 text-white px-3 py-2 rounded-lg text-sm hover:bg-green-700 disabled:opacity-50"
-                    onClick={() =>
-                      handleProjectAction(project.projectId, "approve")
-                    }
-                  >
-                    Approve Project
-                  </button>
-                  <button
-                    disabled={processingRequestId === project.projectId}
-                    className="flex-1 bg-yellow-600 text-white px-3 py-2 rounded-lg text-sm hover:bg-yellow-700 disabled:opacity-50"
-                    onClick={() =>
-                      handleProjectAction(project.projectId, "pending")
-                    }
-                  >
-                    Mark Pending
-                  </button>
+                  {/* Show Approve button ONLY ONCE (first time) */}
+                  {(project.approvalStatus === "pending" ||
+                    project.status === "not_started") && (
+                    <button
+                      disabled={processingRequestId === project.projectId}
+                      className="flex-1 bg-green-600 text-white px-3 py-2 rounded-lg text-sm hover:bg-green-700 disabled:opacity-50"
+                      onClick={() =>
+                        handleProjectAction(project.projectId, "approve")
+                      }
+                    >
+                      Approve Project
+                    </button>
+                  )}
+
+                  {/* Show Pending button only after approved */}
+                  {project.approvalStatus === "approved" &&
+                    project.status === "in_progress" && (
+                      <button
+                        disabled={processingRequestId === project.projectId}
+                        className="flex-1 bg-yellow-600 text-white px-3 py-2 rounded-lg text-sm hover:bg-yellow-700 disabled:opacity-50"
+                        onClick={() =>
+                          handleProjectAction(project.projectId, "pending")
+                        }
+                      >
+                        Mark Pending
+                      </button>
+                    )}
+
+                  {/* Show Resume button when project is on hold */}
+                  {project.approvalStatus === "on_hold" &&
+                    (project.status === "on_hold" && (
+                      <button
+                        disabled={processingRequestId === project.projectId}
+                        className="flex-1 bg-blue-600 text-white px-3 py-2 rounded-lg text-sm hover:bg-blue-700 disabled:opacity-50"
+                        onClick={() =>
+                          handleProjectAction(project.projectId, "resume")
+                        }
+                      >
+                        Resume Project
+                      </button>
+                    ))}
                 </div>
               </>
             )}
